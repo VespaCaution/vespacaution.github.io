@@ -787,33 +787,7 @@
     </style>
 </head>
 <body>
-<div id="mobileErrorDisplay" style="display:none;position:fixed;z-index:2147483647;inset:10px;max-height:80vh;overflow:auto;padding:14px;border:2px solid #d9534f;border-radius:12px;background:#fff;color:#721c24;font:14px monospace;white-space:pre-wrap"></div>
 
-<script>
-    window.addEventListener("error", function (event) {
-        const display = document.getElementById("mobileErrorDisplay");
-        display.style.display = "block";
-        display.textContent =
-            "JavaScript error:\n" +
-            (event.message || "Unknown error") + "\n\n" +
-            (event.filename || "") +
-            (event.lineno ? ":" + event.lineno : "") +
-            (event.colno ? ":" + event.colno : "");
-    });
-
-    window.addEventListener("unhandledrejection", function (event) {
-        const display = document.getElementById("mobileErrorDisplay");
-        display.style.display = "block";
-        display.textContent =
-            "Unhandled promise rejection:\n" +
-            (event.reason && event.reason.stack
-                ? event.reason.stack
-                : String(event.reason));
-    });
-</script>
-
-
-      
     <header>
         <div class="header-left">
             <a href="#" class="logo-container" onclick="window.location.hash=''">
@@ -953,44 +927,6 @@
         <button onclick="closeSearch()" class="btn" style="width:100%; margin-top:12px;" data-i18n="search_close">Fermer</button>
     </div>
     </div>
-<script>
-(() => {
-    const mainScript = document.querySelector("script:not([src])");
-    if (!mainScript) return;
-
-    function showLineError(source) {
-        try {
-            new Function(source);
-        } catch (error) {
-            const display = document.getElementById("mobileErrorDisplay");
-
-            const match = (error.stack || "").match(/<anonymous>:(\d+):(\d+)/);
-            const relativeLine = match ? Number(match[1]) : null;
-
-            display.style.display = "block";
-            display.textContent =
-                "Syntax error:\n" +
-                error.message + "\n\n" +
-                (relativeLine
-                    ? "Line inside script: " + relativeLine
-                    : "Browser did not provide a line.");
-
-            if (relativeLine) {
-                const lines = source.split("\n");
-                display.textContent +=
-                    "\n\n" +
-                    lines.slice(Math.max(0, relativeLine - 3), relativeLine + 2)
-                        .map((line, i) =>
-                            (Math.max(1, relativeLine - 2) + i) + ": " + line
-                        )
-                        .join("\n");
-            }
-        }
-    }
-
-    showLineError(mainScript.textContent);
-})();
-</script>
     <script>
         document.getElementById('year').textContent = new Date().getFullYear();
 
@@ -1330,7 +1266,6 @@ search_tag_app: "App", search_tag_page: "Pagina", search_tag_blog: "Blog", searc
     render();
 }
 // --- DROPDOWN LOGIC ---
-function toggleAppDropdown(btn) {
 function toggleAppDropdown(btn) {
     const container = btn.closest('.app-dropdown');
     const menu = container?.querySelector('.app-dropdown-menu');
