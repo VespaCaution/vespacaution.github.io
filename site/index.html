@@ -953,7 +953,44 @@
         <button onclick="closeSearch()" class="btn" style="width:100%; margin-top:12px;" data-i18n="search_close">Fermer</button>
     </div>
     </div>
+<script>
+(() => {
+    const mainScript = document.querySelector("script:not([src])");
+    if (!mainScript) return;
 
+    function showLineError(source) {
+        try {
+            new Function(source);
+        } catch (error) {
+            const display = document.getElementById("mobileErrorDisplay");
+
+            const match = (error.stack || "").match(/<anonymous>:(\d+):(\d+)/);
+            const relativeLine = match ? Number(match[1]) : null;
+
+            display.style.display = "block";
+            display.textContent =
+                "Syntax error:\n" +
+                error.message + "\n\n" +
+                (relativeLine
+                    ? "Line inside script: " + relativeLine
+                    : "Browser did not provide a line.");
+
+            if (relativeLine) {
+                const lines = source.split("\n");
+                display.textContent +=
+                    "\n\n" +
+                    lines.slice(Math.max(0, relativeLine - 3), relativeLine + 2)
+                        .map((line, i) =>
+                            (Math.max(1, relativeLine - 2) + i) + ": " + line
+                        )
+                        .join("\n");
+            }
+        }
+    }
+
+    showLineError(mainScript.textContent);
+})();
+</script>
     <script>
         document.getElementById('year').textContent = new Date().getFullYear();
 
