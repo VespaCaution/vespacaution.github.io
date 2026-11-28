@@ -1272,19 +1272,32 @@ search_tag_app: "App", search_tag_page: "Pagina", search_tag_blog: "Blog", searc
 }
 // --- DROPDOWN LOGIC ---
 function toggleAppDropdown(btn) {
-    const dropdownContainer = btn.closest('.app-dropdown');
-    const menu = dropdownContainer.querySelector('.app-dropdown-menu');
-    
-    document.querySelectorAll('.app-dropdown-menu').forEach(m => {
-        if (m !== menu) m.classList.remove('show');
+function toggleAppDropdown(btn) {
+    const container = btn.closest('.app-dropdown');
+    const menu = container?.querySelector('.app-dropdown-menu');
+    if (!menu) return;
+
+    document.querySelectorAll('.app-dropdown-menu.show').forEach(openMenu => {
+        if (openMenu !== menu) {
+            openMenu.classList.remove('show');
+            openMenu.closest('.app-dropdown')
+                ?.querySelector('.btn-toggle')
+                ?.setAttribute('aria-expanded', 'false');
+        }
     });
-    
-    menu.classList.toggle('show');
+
+    const isOpen = menu.classList.toggle('show');
+    btn.setAttribute('aria-expanded', String(isOpen));
 }
 
-window.addEventListener('click', function() {
-    document.querySelectorAll('.app-dropdown-menu').forEach(menu => {
+window.addEventListener('click', function(event) {
+    if (event.target.closest('.app-dropdown')) return;
+
+    document.querySelectorAll('.app-dropdown-menu.show').forEach(menu => {
         menu.classList.remove('show');
+        menu.closest('.app-dropdown')
+            ?.querySelector('.btn-toggle')
+            ?.setAttribute('aria-expanded', 'false');
     });
 });
 
@@ -1352,8 +1365,13 @@ function installPWA(appUrl, manifestUrl) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/vespatimer/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(this)">▼</button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                            </div>
                     <div class="app-dropdown-menu">
                         <button onclick="window.location.href='../apps/vespatimer/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Open in Browser</button>
                         <button onclick="installPWA('../apps/vespatimer/index.html', '../apps/vespatimer/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Install App</button>
@@ -1385,8 +1403,13 @@ function installPWA(appUrl, manifestUrl) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/vespatimer/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(this)">▼</button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                            </div>
                     <div class="app-dropdown-menu">
                         <button onclick="window.location.href='../apps/vespatimer/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Ouvrir dans le navigateur</button>
                         <button onclick="installPWA('../apps/vespatimer/index.html', '../apps/vespatimer/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Installer l'app</button>
@@ -1418,8 +1441,13 @@ function installPWA(appUrl, manifestUrl) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/vespatimer/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(this)">▼</button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                            </div>
                     <div class="app-dropdown-menu">
                         <button onclick="window.location.href='../apps/vespatimer/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Im Browser öffnen</button>
                         <button onclick="installPWA('../apps/vespatimer/index.html', '../apps/vespatimer/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> App installieren</button>
@@ -1451,8 +1479,13 @@ function installPWA(appUrl, manifestUrl) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/vespatimer/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(this)">▼</button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                            </div>
                     <div class="app-dropdown-menu">
                         <button onclick="window.location.href='../apps/vespatimer/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Apri nel browser</button>
                         <button onclick="installPWA('../apps/vespatimer/index.html', '../apps/vespatimer/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Installa app</button>
@@ -1484,8 +1517,13 @@ function installPWA(appUrl, manifestUrl) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/vespatimer/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(this)">▼</button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                            </div>
                     <div class="app-dropdown-menu">
                         <button onclick="window.location.href='../apps/vespatimer/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Avrir en navigatur</button>
                         <button onclick="installPWA('../apps/vespatimer/index.html', '../apps/vespatimer/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Installar l'app</button>
@@ -1524,8 +1562,13 @@ function installPWA(appUrl, manifestUrl) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/apiguide/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(this)">▼</button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                       </div>
                     <div class="app-dropdown-menu">
                         <button onclick="window.location.href='../apps/apiguide/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Open in Browser</button>
                         <button onclick="installPWA('../apps/apiguide/index.html', '../apps/apiguide/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Install App</button>
@@ -1550,8 +1593,13 @@ function installPWA(appUrl, manifestUrl) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/apiguide/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(this)">▼</button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                          </div>
                     <div class="app-dropdown-menu">
                         <button onclick="window.location.href='../apps/apiguide/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Ouvrir dans le navigateur</button>
                         <button onclick="installPWA('../apps/apiguide/index.html', '../apps/apiguide/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Installer l'app</button>
@@ -1576,8 +1624,13 @@ function installPWA(appUrl, manifestUrl) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/apiguide/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(this)">▼</button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                            </div>
                     <div class="app-dropdown-menu">
                         <button onclick="window.location.href='../apps/apiguide/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Im Browser öffnen</button>
                         <button onclick="installPWA('../apps/apiguide/index.html', '../apps/apiguide/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> App installieren</button>
@@ -1602,8 +1655,13 @@ function installPWA(appUrl, manifestUrl) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/apiguide/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(this)">▼</button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                            </div>
                     <div class="app-dropdown-menu">
                         <button onclick="window.location.href='../apps/apiguide/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Apri nel browser</button>
                         <button onclick="installPWA('../apps/apiguide/index.html', '../apps/apiguide/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Installa app</button>
@@ -1628,8 +1686,13 @@ function installPWA(appUrl, manifestUrl) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/apiguide/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(this)">▼</button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                            </div>
                     <div class="app-dropdown-menu">
                         <button onclick="window.location.href='../apps/apiguide/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Avrir en navigatur</button>
                         <button onclick="installPWA('../apps/apiguide/index.html', '../apps/apiguide/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Installar l'app</button>
@@ -1673,8 +1736,13 @@ function installPWA(appUrl, manifestUrl) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/alvearcheck/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(this)">▼</button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                           </div>
                     <div class="app-dropdown-menu">
                         <button onclick="window.location.href='../apps/alvearcheck/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Open in Browser</button>
                         <button onclick="installPWA('../apps/alvearcheck/index.html', '../apps/alvearcheck/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Install App</button>
@@ -1706,8 +1774,13 @@ function installPWA(appUrl, manifestUrl) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/alvearcheck/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(this)">▼</button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                            </div>
                     <div class="app-dropdown-menu">
                         <button onclick="window.location.href='../apps/alvearcheck/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Ouvrir dans le navigateur</button>
                         <button onclick="installPWA('../apps/alvearcheck/index.html', '../apps/alvearcheck/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Installer l'app</button>
@@ -1739,8 +1812,13 @@ function installPWA(appUrl, manifestUrl) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/alvearcheck/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(this)">▼</button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                           </div>
                     <div class="app-dropdown-menu">
                         <button onclick="window.location.href='../apps/alvearcheck/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Im Browser öffnen</button>
                         <button onclick="installPWA('../apps/alvearcheck/index.html', '../apps/alvearcheck/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> App installieren</button>
@@ -1772,8 +1850,13 @@ function installPWA(appUrl, manifestUrl) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/alvearcheck/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(this)">▼</button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                            </div>
                     <div class="app-dropdown-menu">
                         <button onclick="window.location.href='../apps/alvearcheck/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Apri nel browser</button>
                         <button onclick="installPWA('../apps/alvearcheck/index.html', '../apps/alvearcheck/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Installa app</button>
@@ -1805,8 +1888,13 @@ function installPWA(appUrl, manifestUrl) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/alvearcheck/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(this)">▼</button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                            </div>
                     <div class="app-dropdown-menu">
                         <button onclick="window.location.href='../apps/alvearcheck/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Avrir en navigatur</button>
                         <button onclick="installPWA('../apps/alvearcheck/index.html', '../apps/alvearcheck/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Installar l'app</button>
