@@ -787,11 +787,33 @@
     </style>
 </head>
 <body>
+<div id="mobileErrorDisplay" style="display:none;position:fixed;z-index:2147483647;inset:10px;max-height:80vh;overflow:auto;padding:14px;border:2px solid #d9534f;border-radius:12px;background:#fff;color:#721c24;font:14px monospace;white-space:pre-wrap"></div>
+
+<script>
+    window.addEventListener("error", function (event) {
+        const display = document.getElementById("mobileErrorDisplay");
+        display.style.display = "block";
+        display.textContent =
+            "JavaScript error:\n" +
+            (event.message || "Unknown error") + "\n\n" +
+            (event.filename || "") +
+            (event.lineno ? ":" + event.lineno : "") +
+            (event.colno ? ":" + event.colno : "");
+    });
+
+    window.addEventListener("unhandledrejection", function (event) {
+        const display = document.getElementById("mobileErrorDisplay");
+        display.style.display = "block";
+        display.textContent =
+            "Unhandled promise rejection:\n" +
+            (event.reason && event.reason.stack
+                ? event.reason.stack
+                : String(event.reason));
+    });
+</script>
 
 
-
-  <!-- Your existing page content starts here... -->
-    
+      
     <header>
         <div class="header-left">
             <a href="#" class="logo-container" onclick="window.location.hash=''">
