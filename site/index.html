@@ -1304,28 +1304,31 @@ window.addEventListener('beforeinstallprompt', (e) => {
 });
 
 function installPWA(appUrl, manifestUrl) {
-    const existingManifest = document.querySelector('link[rel="manifest"]');
-    if (existingManifest) existingManifest.remove();
+    // 1. Check if the user is on iOS (iPhone/iPad)
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    
+    if (isIOS) {
+        // iOS DOES NOT support automatic install prompts.
+        // Show manual instructions instead.
+        alert("📲 Pour installer cette application sur iPhone/iPad :\n\n1. Ouvrez ce site dans Safari\n2. Appuyez sur le bouton Partager (carré avec flèche vers le haut) en bas de l'écran\n3. Faites défiler et choisissez « Sur l'écran d'accueil »\n4. Appuyez sur « Ajouter » en haut à droite.");
+        return;
+    }
 
-    const link = document.createElement('link');
-    link.rel = 'manifest';
-    link.href = manifestUrl;
-    document.head.appendChild(link);
-
-    setTimeout(() => {
-        if (deferredPromptForApp) {
-            deferredPromptForApp.prompt();
-            deferredPromptForApp.userChoice.then((choiceResult) => {
-                if (choiceResult.outcome === 'accepted') {
-                    console.log('User installed the app!');
-                }
-                deferredPromptForApp = null;
-                link.remove(); 
-            });
-        } else {
-            window.location.href = appUrl;
-        }
-    }, 100);
+    // 2. For Android / Chrome / Edge (where the native prompt is supported)
+    if (deferredPromptForApp) {
+        deferredPromptForApp.prompt();
+        deferredPromptForApp.userChoice.then((choiceResult) => {
+            if (choiceResult.outcome === 'accepted') {
+                console.log('User installed the app!');
+            }
+            deferredPromptForApp = null;
+        });
+    } else {
+        // Fallback if the prompt isn't available (e.g., already installed or unsupported browser)
+        // Just open the app so they can use it or install it from there.
+        window.location.href = appUrl;
+    }
+}, 100);
 }
         function t(key) {
             return (translations[currentLang] && translations[currentLang][key]) ? translations[currentLang][key] : key;
