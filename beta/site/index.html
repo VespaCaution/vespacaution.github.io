@@ -685,6 +685,119 @@
                 border: 1px solid var(--border); background: var(--surface);
             }
         }
+        /* --- SPLIT APP BUTTON (Dropdown) --- */
+.split-app-btn {
+    display: inline-flex;
+    align-items: center;
+    background: var(--primary);
+    border-radius: 30px;
+    box-shadow: 0 4px 10px rgba(201, 155, 72, 0.2);
+    transition: all 0.2s ease;
+    margin: 20px auto 30px auto;
+    width: 100%;
+    max-width: 350px;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+}
+
+.split-app-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 15px rgba(201, 155, 72, 0.3);
+}
+
+.split-app-btn .btn-main {
+    flex-grow: 1;
+    padding: 14px 20px;
+    color: #fff;
+    font-weight: 600;
+    font-size: 1.05rem;
+    text-decoration: none;
+    text-align: center;
+    border-radius: 30px 0 0 30px;
+}
+
+.split-app-btn .btn-toggle {
+    background: rgba(0,0,0,0.15);
+    color: white;
+    border: none;
+    border-left: 1px solid rgba(255, 255, 255, 0.3); /* Thin white separating line */
+    padding: 0 20px;
+    height: 100%;
+    border-radius: 0 30px 30px 0;
+    cursor: pointer;
+    font-size: 1.2rem;
+    transition: background 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.split-app-btn .btn-toggle:hover {
+    background: rgba(0,0,0,0.25);
+}
+
+/* Rotating triangle */
+.split-app-btn .btn-toggle svg {
+    transition: transform 0.3s ease;
+}
+.split-app-btn .btn-toggle[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+}
+
+.app-dropdown {
+    position: relative;
+    display: inline-block;
+    width: 100%;
+    text-align: center;
+}
+
+.app-dropdown-menu {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+    z-index: 9999 !important;
+    min-width: 220px;
+    margin-top: 10px;
+    overflow: hidden;
+    text-align: left;
+}
+
+.app-dropdown-menu.show {
+    display: block;
+}
+
+.app-dropdown-menu button {
+    background: none;
+    border: none;
+    width: 100%;
+    padding: 12px 16px;
+    text-align: left;
+    cursor: pointer;
+    font-size: 0.95rem;
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: background 0.2s;
+}
+
+.app-dropdown-menu button:hover {
+    background: var(--primary-light);
+    color: var(--primary);
+}
+
+.app-dropdown-menu button img {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+}
     </style>
 </head>
 <body>
@@ -1167,11 +1280,91 @@ search_tag_app: "App", search_tag_page: "Pagina", search_tag_blog: "Blog", searc
     render();
 }
 
-        function t(key) {
-            return (translations[currentLang] && translations[currentLang][key]) ? translations[currentLang][key] : key;
-        }
+        function toggleAppDropdown(btn) {
+    const container = btn.closest('.app-dropdown');
+    const menu = container?.querySelector('.app-dropdown-menu');
+    if (!menu) return;
 
-     const appsConfig = {
+    document.querySelectorAll('.app-dropdown-menu.show').forEach(openMenu => {
+        if (openMenu !== menu) {
+            openMenu.classList.remove('show');
+            openMenu.closest('.app-dropdown')
+                ?.querySelector('.btn-toggle')
+                ?.setAttribute('aria-expanded', 'false');
+        }
+    });
+
+    const isOpen = menu.classList.toggle('show');
+    btn.setAttribute('aria-expanded', String(isOpen));
+}
+
+window.addEventListener('click', function(event) {
+    if (event.target.closest('.app-dropdown')) return;
+
+    document.querySelectorAll('.app-dropdown-menu.show').forEach(menu => {
+        menu.classList.remove('show');
+        menu.closest('.app-dropdown')
+            ?.querySelector('.btn-toggle')
+            ?.setAttribute('aria-expanded', 'false');
+    });
+});
+
+// --- PWA INSTALL PROMPT ---
+let deferredPromptForApp = null;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPromptForApp = e;
+});
+
+function installPWA(appUrl, manifestUrl, btnElement) {
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || 
+                  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ||
+                  (navigator.userAgent.includes("Mac") && "ontouchend" in document);
+
+    if (isIOS) {
+        if (btnElement) btnElement.blur();
+
+        const modal = document.createElement('div');
+        modal.id = 'iosInstallModal';
+        modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:999999;display:flex;align-items:center;justify-content:center;padding:20px;';
+        
+        modal.innerHTML = `
+            <div style="background:var(--surface);padding:24px;border-radius:16px;max-width:400px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,0.2);border:1px solid var(--border);text-align:center;">
+                <h3 style="color:var(--primary);margin-bottom:16px;font-size:1.2rem;">${t('ios_install_title')}</h3>
+                <ol style="text-align:left;padding-left:20px;margin-bottom:20px;line-height:1.8;color:var(--text-main);">
+                    <li>${t('ios_install_step1')}</li>
+                    <li>${t('ios_install_step2')}</li>
+                    <li>${t('ios_install_step3')}</li>
+                    <li>${t('ios_install_step4')}</li>
+                </ol>
+                <button type="button" onclick="document.getElementById('iosInstallModal').remove()" class="btn" style="width:100%;">${t('ios_install_close')}</button>
+            </div>
+        `;
+        
+        document.body.appendChild(modal);
+        return;
+    }
+
+    if (deferredPromptForApp) {
+        deferredPromptForApp.prompt();
+        deferredPromptForApp.userChoice.then((choiceResult) => {
+            if (choiceResult.outcome === 'accepted') {
+                console.log('User installed the app!');
+            }
+            deferredPromptForApp = null;
+        });
+    } else {
+        window.location.href = appUrl;
+    }
+}
+
+function t(key) {
+    return (translations[currentLang] && translations[currentLang][key]) ? translations[currentLang][key] : key;
+}
+
+     
+const appsConfig = {
     'vespatimer': {
         title: 'VespaTimer',
         icon: '<img src="../../beta/apps/vespatimer/icon.png" style="width:30px; height:30px; border-radius:5px; vertical-align:middle; margin-right:8px;">',
@@ -1193,17 +1386,19 @@ search_tag_app: "App", search_tag_page: "Pagina", search_tag_blog: "Blog", searc
                 <h3>🧭 3. Built-in Compass</h3>
                 <p>Uses phone sensors for exact takeoff direction.</p>
                 <h3>📤 4. Multi-Format Export</h3>
-                <ul><li>PDF: Complete report with map.</li><li>VCFLASH/JSON: Save and resume later.</li><li>GPX/KML: View nests on Google Earth or GPS.</li></ul>
+                <ul><li>PDF: Complete report with map.</li><li>JSON: Save and resume later.</li><li>GPX/KML: View nests on Google Earth or GPS.</li></ul>
                 <h3>📋 5. History & 👤 6. Optional Account</h3>
                 <p>Saves 90 days of data. Create a free account for cloud sync and unlimited history.</p>
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../../beta/apps/vespatimer/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(event)">▼</button>
+                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
                     </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../../beta/apps/vespatimer/index.html'">🌐 Open in Browser</button>
-                        <button onclick="installPWA('../../beta/apps/vespatimer/index.html', '../../beta/apps/vespatimer/manifest.json')">📲 Install App</button>
+                        <button onclick="window.location.href='../../beta/apps/vespatimer/index.html'"><img src="web.png" alt="Web"> Open in Browser</button>
+                        <button onclick="installPWA('../../beta/apps/vespatimer/index.html', '../../beta/apps/vespatimer/manifest.json', this)"><img src="pwa.png" alt="PWA"> Install App</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1226,17 +1421,19 @@ search_tag_app: "App", search_tag_page: "Pagina", search_tag_blog: "Blog", searc
                 <h3>🧭 3. Boussole Intégrée</h3>
                 <p>Utilise les capteurs de votre téléphone pour donner la direction exacte de l'envol.</p>
                 <h3>📤 4. Exportation et Partage</h3>
-                <ul><li>PDF : Rapport complet avec carte.</li><li>VCFLASH/JSON: Sauvegarder et reprendre plus tard.</li><li>GPX / KML : Voir les nids sur Google Earth ou GPS.</li></ul>
+                <ul><li>PDF : Rapport complet avec carte.</li><li>JSON: Sauvegarder et reprendre plus tard.</li><li>GPX / KML : Voir les nids sur Google Earth ou GPS.</li></ul>
                 <h3>📋 5. Historique & 👤 6. Compte Optionnel</h3>
                 <p>Sauvegarde automatique des 90 derniers jours. Créez un compte gratuit pour la synchronisation cloud et l'historique illimité.</p>
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../../beta/apps/vespatimer/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(event)">▼</button>
+                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
                     </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../../beta/apps/vespatimer/index.html'">🌐 Ouvrir dans le navigateur</button>
-                        <button onclick="installPWA('../../beta/apps/vespatimer/index.html', '../../beta/apps/vespatimer/manifest.json')">📲 Installer l'app</button>
+                        <button onclick="window.location.href='../../beta/apps/vespatimer/index.html'"><img src="web.png" alt="Web"> Ouvrir dans le navigateur</button>
+                        <button onclick="installPWA('../../beta/apps/vespatimer/index.html', '../../beta/apps/vespatimer/manifest.json', this)"><img src="pwa.png" alt="PWA"> Installer l'app</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1259,17 +1456,19 @@ search_tag_app: "App", search_tag_page: "Pagina", search_tag_blog: "Blog", searc
                 <h3>🧭 3. Integrierter Kompass</h3>
                 <p>Verwendet Telefonsensoren für die genaue Startrichtung.</p>
                 <h3>📤 4. Multi-Format-Export</h3>
-                <ul><li>PDF: Vollständiger Bericht mit Karte.</li><li>VCFLASH/JSON: Speichern und später fortsetzen.</li><li>GPX/KML: Nester auf Google Earth anzeigen.</li></ul>
+                <ul><li>PDF: Vollständiger Bericht mit Karte.</li><li>JSON: Speichern und später fortsetzen.</li><li>GPX/KML: Nester auf Google Earth anzeigen.</li></ul>
                 <h3>📋 5. Verlauf & 👤 6. Optionales Konto</h3>
                 <p>Speichert Daten für 90 Tage. Erstellen Sie ein kostenloses Konto für Cloud-Synchronisierung und unbegrenzten Verlauf.</p>
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../../beta/apps/vespatimer/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(event)">▼</button>
+                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
                     </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../../beta/apps/vespatimer/index.html'">🌐 Im Browser öffnen</button>
-                        <button onclick="installPWA('../../beta/apps/vespatimer/index.html', '../../beta/apps/vespatimer/manifest.json')">📲 App installieren</button>
+                        <button onclick="window.location.href='../../beta/apps/vespatimer/index.html'"><img src="web.png" alt="Web"> Im Browser öffnen</button>
+                        <button onclick="installPWA('../../beta/apps/vespatimer/index.html', '../../beta/apps/vespatimer/manifest.json', this)"><img src="pwa.png" alt="PWA"> App installieren</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1292,17 +1491,19 @@ search_tag_app: "App", search_tag_page: "Pagina", search_tag_blog: "Blog", searc
                 <h3>🧭 3. Bussola Integrata</h3>
                 <p>Utilizza i sensori del telefono per la direzione esatta del decollo.</p>
                 <h3>📤 4. Esportazione Multi-Formato</h3>
-                <ul><li>PDF: Report completo con mappa.</li><li>VCFLASH/JSON: Salva e riprendi più tardi.</li><li>GPX/KML: Visualizza i nidi su Google Earth.</li></ul>
+                <ul><li>PDF: Report completo con mappa.</li><li>JSON: Salva e riprendi più tardi.</li><li>GPX/KML: Visualizza i nidi su Google Earth.</li></ul>
                 <h3>📋 5. Cronologia e 👤 6. Account Opzionale</h3>
                 <p>Salva i dati per 90 giorni. Crea un account gratuito per la sincronizzazione cloud e la cronologia illimitata.</p>
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../../beta/apps/vespatimer/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(event)">▼</button>
+                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
                     </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../../beta/apps/vespatimer/index.html'">🌐 Apri nel browser</button>
-                        <button onclick="installPWA('../../beta/apps/vespatimer/index.html', '../../beta/apps/vespatimer/manifest.json')">📲 Installa app</button>
+                        <button onclick="window.location.href='../../beta/apps/vespatimer/index.html'"><img src="web.png" alt="Web"> Apri nel browser</button>
+                        <button onclick="installPWA('../../beta/apps/vespatimer/index.html', '../../beta/apps/vespatimer/manifest.json', this)"><img src="pwa.png" alt="PWA"> Installa app</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1325,17 +1526,19 @@ search_tag_app: "App", search_tag_page: "Pagina", search_tag_blog: "Blog", searc
                 <h3>🧭 3. Bussola Integrada</h3>
                 <p>Duvra ils sensors dal telefon per la direcziun exacta da l'entschatta.</p>
                 <h3>📤 4. Export Multi-Format</h3>
-                <ul><li>PDF: Rapport cumplet cun carta.</li><li>VCFLASH/JSON: Memorisar e cuntinuar pli tard.</li><li>GPX/KML: Mussar ils gnieus sin Google Earth.</li></ul>
+                <ul><li>PDF: Rapport cumplet cun carta.</li><li>JSON: Memorisar e cuntinuar pli tard.</li><li>GPX/KML: Mussar ils gnieus sin Google Earth.</li></ul>
                 <h3>📋 5. Istorgia & 👤 6. Conto Opzional</h3>
                 <p>Memorisescha datas per 90 dis. Creescha in conto gratuit per la sincronisaziun cloud e l'istorgia illimitada.</p>
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../../beta/apps/vespatimer/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(event)">▼</button>
+                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
                     </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../../beta/apps/vespatimer/index.html'">🌐 Avrir en navigatur</button>
-                        <button onclick="installPWA('../../beta/apps/vespatimer/index.html', '../../beta/apps/vespatimer/manifest.json')">📲 Installar l'app</button>
+                        <button onclick="window.location.href='../../beta/apps/vespatimer/index.html'"><img src="web.png" alt="Web"> Avrir en navigatur</button>
+                        <button onclick="installPWA('../../beta/apps/vespatimer/index.html', '../../beta/apps/vespatimer/manifest.json', this)"><img src="pwa.png" alt="PWA"> Installar l'app</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1371,11 +1574,13 @@ search_tag_app: "App", search_tag_page: "Pagina", search_tag_blog: "Blog", searc
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../../beta/apps/apiguide/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(event)">▼</button>
+                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
                     </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../../beta/apps/apiguide/index.html'">🌐 Open in Browser</button>
-                        <button onclick="installPWA('../../beta/apps/apiguide/index.html', '../../beta/apps/apiguide/manifest.json')">📲 Install App</button>
+                        <button onclick="window.location.href='../../beta/apps/apiguide/index.html'"><img src="web.png" alt="Web"> Open in Browser</button>
+                        <button onclick="installPWA('../../beta/apps/apiguide/index.html', '../../beta/apps/apiguide/manifest.json', this)"><img src="pwa.png" alt="PWA"> Install App</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1397,11 +1602,13 @@ search_tag_app: "App", search_tag_page: "Pagina", search_tag_blog: "Blog", searc
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../../beta/apps/apiguide/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(event)">▼</button>
+                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
                     </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../../beta/apps/apiguide/index.html'">🌐 Ouvrir dans le navigateur</button>
-                        <button onclick="installPWA('../../beta/apps/apiguide/index.html', '../../beta/apps/apiguide/manifest.json')">📲 Installer l'app</button>
+                        <button onclick="window.location.href='../../beta/apps/apiguide/index.html'"><img src="web.png" alt="Web"> Ouvrir dans le navigateur</button>
+                        <button onclick="installPWA('../../beta/apps/apiguide/index.html', '../../beta/apps/apiguide/manifest.json', this)"><img src="pwa.png" alt="PWA"> Installer l'app</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1423,11 +1630,13 @@ search_tag_app: "App", search_tag_page: "Pagina", search_tag_blog: "Blog", searc
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../../beta/apps/apiguide/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(event)">▼</button>
+                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
                     </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../../beta/apps/apiguide/index.html'">🌐 Im Browser öffnen</button>
-                        <button onclick="installPWA('../../beta/apps/apiguide/index.html', '../../beta/apps/apiguide/manifest.json')">📲 App installieren</button>
+                        <button onclick="window.location.href='../../beta/apps/apiguide/index.html'"><img src="web.png" alt="Web"> Im Browser öffnen</button>
+                        <button onclick="installPWA('../../beta/apps/apiguide/index.html', '../../beta/apps/apiguide/manifest.json', this)"><img src="pwa.png" alt="PWA"> App installieren</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1449,11 +1658,13 @@ search_tag_app: "App", search_tag_page: "Pagina", search_tag_blog: "Blog", searc
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../../beta/apps/apiguide/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(event)">▼</button>
+                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
                     </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../../beta/apps/apiguide/index.html'">🌐 Apri nel browser</button>
-                        <button onclick="installPWA('../../beta/apps/apiguide/index.html', '../../beta/apps/apiguide/manifest.json')">📲 Installa app</button>
+                        <button onclick="window.location.href='../../beta/apps/apiguide/index.html'"><img src="web.png" alt="Web"> Apri nel browser</button>
+                        <button onclick="installPWA('../../beta/apps/apiguide/index.html', '../../beta/apps/apiguide/manifest.json', this)"><img src="pwa.png" alt="PWA"> Installa app</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1475,11 +1686,13 @@ search_tag_app: "App", search_tag_page: "Pagina", search_tag_blog: "Blog", searc
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../../beta/apps/apiguide/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(event)">▼</button>
+                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
                     </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../../beta/apps/apiguide/index.html'">🌐 Avrir en navigatur</button>
-                        <button onclick="installPWA('../../beta/apps/apiguide/index.html', '../../beta/apps/apiguide/manifest.json')">📲 Installar l'app</button>
+                        <button onclick="window.location.href='../../beta/apps/apiguide/index.html'"><img src="web.png" alt="Web"> Avrir en navigatur</button>
+                        <button onclick="installPWA('../../beta/apps/apiguide/index.html', '../../beta/apps/apiguide/manifest.json', this)"><img src="pwa.png" alt="PWA"> Installar l'app</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1520,11 +1733,13 @@ search_tag_app: "App", search_tag_page: "Pagina", search_tag_blog: "Blog", searc
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../../beta/apps/alvearcheck/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(event)">▼</button>
+                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
                     </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../../beta/apps/alvearcheck/index.html'">🌐 Open in Browser</button>
-                        <button onclick="installPWA('../../beta/apps/alvearcheck/index.html', '../../beta/apps/alvearcheck/manifest.json')">📲 Install App</button>
+                        <button onclick="window.location.href='../../beta/apps/alvearcheck/index.html'"><img src="web.png" alt="Web"> Open in Browser</button>
+                        <button onclick="installPWA('../../beta/apps/alvearcheck/index.html', '../../beta/apps/alvearcheck/manifest.json', this)"><img src="pwa.png" alt="PWA"> Install App</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1553,11 +1768,13 @@ search_tag_app: "App", search_tag_page: "Pagina", search_tag_blog: "Blog", searc
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../../beta/apps/alvearcheck/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(event)">▼</button>
+                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
                     </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../../beta/apps/alvearcheck/index.html'">🌐 Ouvrir dans le navigateur</button>
-                        <button onclick="installPWA('../../beta/apps/alvearcheck/index.html', '../../beta/apps/alvearcheck/manifest.json')">📲 Installer l'app</button>
+                        <button onclick="window.location.href='../../beta/apps/alvearcheck/index.html'"><img src="web.png" alt="Web"> Ouvrir dans le navigateur</button>
+                        <button onclick="installPWA('../../beta/apps/alvearcheck/index.html', '../../beta/apps/alvearcheck/manifest.json', this)"><img src="pwa.png" alt="PWA"> Installer l'app</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1586,11 +1803,13 @@ search_tag_app: "App", search_tag_page: "Pagina", search_tag_blog: "Blog", searc
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../../beta/apps/alvearcheck/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(event)">▼</button>
+                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
                     </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../../beta/apps/alvearcheck/index.html'">🌐 Im Browser öffnen</button>
-                        <button onclick="installPWA('../../beta/apps/alvearcheck/index.html', '../../beta/apps/alvearcheck/manifest.json')">📲 App installieren</button>
+                        <button onclick="window.location.href='../../beta/apps/alvearcheck/index.html'"><img src="web.png" alt="Web"> Im Browser öffnen</button>
+                        <button onclick="installPWA('../../beta/apps/alvearcheck/index.html', '../../beta/apps/alvearcheck/manifest.json', this)"><img src="pwa.png" alt="PWA"> App installieren</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1619,11 +1838,13 @@ search_tag_app: "App", search_tag_page: "Pagina", search_tag_blog: "Blog", searc
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../../beta/apps/alvearcheck/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(event)">▼</button>
+                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
                     </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../../beta/apps/alvearcheck/index.html'">🌐 Apri nel browser</button>
-                        <button onclick="installPWA('../../beta/apps/alvearcheck/index.html', '../../beta/apps/alvearcheck/manifest.json')">📲 Installa app</button>
+                        <button onclick="window.location.href='../../beta/apps/alvearcheck/index.html'"><img src="web.png" alt="Web"> Apri nel browser</button>
+                        <button onclick="installPWA('../../beta/apps/alvearcheck/index.html', '../../beta/apps/alvearcheck/manifest.json', this)"><img src="pwa.png" alt="PWA"> Installa app</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1652,11 +1873,13 @@ search_tag_app: "App", search_tag_page: "Pagina", search_tag_blog: "Blog", searc
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../../beta/apps/alvearcheck/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button class="btn-toggle" onclick="toggleAppDropdown(event)">▼</button>
+                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
                     </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../../beta/apps/alvearcheck/index.html'">🌐 Avrir en navigatur</button>
-                        <button onclick="installPWA('../../beta/apps/alvearcheck/index.html', '../../beta/apps/alvearcheck/manifest.json')">📲 Installar l'app</button>
+                        <button onclick="window.location.href='../../beta/apps/alvearcheck/index.html'"><img src="web.png" alt="Web"> Avrir en navigatur</button>
+                        <button onclick="installPWA('../../beta/apps/alvearcheck/index.html', '../../beta/apps/alvearcheck/manifest.json', this)"><img src="pwa.png" alt="PWA"> Installar l'app</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1672,6 +1895,7 @@ search_tag_app: "App", search_tag_page: "Pagina", search_tag_blog: "Blog", searc
         }
     }
 };
+
 
         // ==========================================
         // PAGE TEMPLATES
