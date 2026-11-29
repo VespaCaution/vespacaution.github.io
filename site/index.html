@@ -1304,17 +1304,16 @@ window.addEventListener('beforeinstallprompt', (e) => {
 });
 
 function installPWA(appUrl, manifestUrl) {
-    // 1. Check if the user is on iOS (iPhone/iPad)
+    // 1. Check iOS FIRST (before deferredPromptForApp)
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
     
     if (isIOS) {
-        // iOS DOES NOT support automatic install prompts.
-        // Show manual instructions instead.
-        alert("📲 Pour installer cette application sur iPhone/iPad :\n\n1. Ouvrez ce site dans Safari\n2. Appuyez sur le bouton Partager (carré avec flèche vers le haut) en bas de l'écran\n3. Faites défiler et choisissez « Sur l'écran d'accueil »\n4. Appuyez sur « Ajouter » en haut à droite.");
-        return;
+        // iOS does not support the native install prompt. Show instructions.
+        alert("📲 Pour installer sur iPhone/iPad :\n\n1. Ouvrez ce site dans Safari\n2. Appuyez sur le bouton Partager (carré avec flèche vers le haut) en bas de l'écran\n3. Faites défiler et choisissez « Sur l'écran d'accueil »\n4. Appuyez sur « Ajouter » en haut à droite.");
+        return; // Stops here so it doesn't try to open the app
     }
 
-    // 2. For Android / Chrome / Edge (where the native prompt is supported)
+    // 2. Android/Chrome Native Prompt
     if (deferredPromptForApp) {
         deferredPromptForApp.prompt();
         deferredPromptForApp.userChoice.then((choiceResult) => {
@@ -1324,11 +1323,10 @@ function installPWA(appUrl, manifestUrl) {
             deferredPromptForApp = null;
         });
     } else {
-        // Fallback if the prompt isn't available (e.g., already installed or unsupported browser)
-        // Just open the app so they can use it or install it from there.
+        // 3. Fallback (e.g., desktop browser without prompt support)
         window.location.href = appUrl;
     }
-} 100;
+}100;
 
         function t(key) {
             return (translations[currentLang] && translations[currentLang][key]) ? translations[currentLang][key] : key;
