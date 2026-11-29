@@ -1022,7 +1022,12 @@ let dynamicThanks = [];
         // ==========================================
         const translations = {
             en: {
-               search_title: " Search Vespacaution",
+              ios_install_title: "📲 Install on iOS",
+ios_install_step1: "Open this site in <strong>Safari</strong>",
+ios_install_step2: "Tap the <strong>Share</strong> button (square with arrow pointing up) at the bottom of the screen",
+ios_install_step3: "Scroll down and choose <strong>\"Add to Home Screen\"</strong>",
+ios_install_step4: "Tap <strong>\"Add\"</strong> in the top right corner",
+ios_install_close: "Got it", search_title: " Search Vespacaution",
 search_placeholder: "App, page, article, member...",
 search_close: "Close",
 search_empty: "Type at least 2 characters...",
@@ -1066,7 +1071,13 @@ search_tag_app: "App", search_tag_page: "Page", search_tag_blog: "Blog", search_
                 blog_title: "📰 Blog", blog_empty: "No articles yet."
             },
             fr: {
-               search_title: " Rechercher sur Vespacaution",
+             ios_install_title: "📲 Installer sur iOS",
+ios_install_step1: "Ouvrez ce site dans <strong>Safari</strong>",
+ios_install_step2: "Appuyez sur le bouton <strong>Partager</strong> (carré avec flèche vers le haut) en bas de l'écran",
+ios_install_step3: "Faites défiler et choisissez <strong>« Sur l'écran d'accueil »</strong>",
+ios_install_step4: "Appuyez sur <strong>« Ajouter »</strong> en haut à droite",
+ios_install_close: "J'ai compris",
+                search_title: " Rechercher sur Vespacaution",
 search_placeholder: "App, page, article, membre...",
 search_close: "Fermer",
 search_empty: "Tapez au moins 2 caractères...",
@@ -1110,6 +1121,12 @@ search_tag_app: "App", search_tag_page: "Page", search_tag_blog: "Blog", search_
                 blog_title: "📰 Blog", blog_empty: "Aucun article pour le moment."
             },
             de: {
+               ios_install_title: "📲 Auf iOS installieren",
+ios_install_step1: "Öffnen Sie diese Seite in <strong>Safari</strong>",
+ios_install_step2: "Tippen Sie unten auf dem Bildschirm auf die <strong>Teilen</strong>-Taste (Quadrat mit Pfeil nach oben)",
+ios_install_step3: "Scrollen Sie nach unten und wählen Sie <strong>„Zum Home-Bildschirm“</strong>",
+ios_install_step4: "Tippen Sie oben rechts auf <strong>„Hinzufügen“</strong>",
+ios_install_close: "Verstanden",
                 search_title: " Vespacaution durchsuchen",
 search_placeholder: "App, Seite, Artikel, Mitglied...",
 search_close: "Schließen",
@@ -1154,7 +1171,13 @@ search_tag_app: "App", search_tag_page: "Seite", search_tag_blog: "Blog", search
                 blog_title: "📰 Blog", blog_empty: "Noch keine Artikel."
             },
             it: {
-               search_title: " Cerca su Vespacaution",
+             ios_install_title: "📲 Installa su iOS",
+ios_install_step1: "Apri questo sito in <strong>Safari</strong>",
+ios_install_step2: "Tocca il pulsante <strong>Condividi</strong> (quadrato con freccia verso l'alto) nella parte inferiore dello schermo",
+ios_install_step3: "Scorri verso il basso e scegli <strong>\"Aggiungi alla schermata Home\"</strong>",
+ios_install_step4: "Tocca <strong>\"Aggiungi\"</strong> nell'angolo in alto a destra",
+ios_install_close: "Ho capito",
+                search_title: " Cerca su Vespacaution",
 search_placeholder: "App, pagina, articolo, membro...",
 search_close: "Chiudi",
 search_empty: "Digita almeno 2 caratteri...",
@@ -1198,6 +1221,12 @@ search_tag_app: "App", search_tag_page: "Pagina", search_tag_blog: "Blog", searc
                 blog_title: "📰 Blog", blog_empty: "Nessun articolo per ora."
             },
             rm: {
+               ios_install_title: "📲 Installar sin iOS",
+ios_install_step1: "Avrir questa pagina en <strong>Safari</strong>",
+ios_install_step2: "Tutgar il buttun <strong>Cundivider</strong> (quadrat cun frizza ensi) sutvart sin il screen",
+ios_install_step3: "Scrollear e tscherner <strong>« Sin l'ecran d'accueil »</strong>",
+ios_install_step4: "Tutgar <strong>« Agiuntar »</strong> sisum a dretg",
+ios_install_close: "Jau hai capì", 
                 search_title: " Tschertgar sin Vespacaution",
 search_placeholder: "App, pagina, artitgel, commember...",
 search_close: "Serrar",
@@ -1304,16 +1333,27 @@ window.addEventListener('beforeinstallprompt', (e) => {
 });
 
 function installPWA(appUrl, manifestUrl) {
-    // 1. Check iOS FIRST (before deferredPromptForApp)
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
     
     if (isIOS) {
-        // iOS does not support the native install prompt. Show instructions.
-        alert("📲 Pour installer sur iPhone/iPad :\n\n1. Ouvrez ce site dans Safari\n2. Appuyez sur le bouton Partager (carré avec flèche vers le haut) en bas de l'écran\n3. Faites défiler et choisissez « Sur l'écran d'accueil »\n4. Appuyez sur « Ajouter » en haut à droite.");
-        return; // Stops here so it doesn't try to open the app
+        const modalHtml = `
+            <div id="iosInstallModal" style="position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:10000; display:flex; align-items:center; justify-content:center; padding:20px;">
+                <div style="background:var(--surface); padding:24px; border-radius:16px; max-width:400px; width:100%; box-shadow:0 10px 30px rgba(0,0,0,0.2); border:1px solid var(--border); text-align:center;">
+                    <h3 style="color:var(--primary); margin-bottom:16px; font-size:1.2rem;">${t('ios_install_title')}</h3>
+                    <ol style="text-align:left; padding-left:20px; margin-bottom:20px; line-height:1.8; color:var(--text-main);">
+                        <li>${t('ios_install_step1')}</li>
+                        <li>${t('ios_install_step2')}</li>
+                        <li>${t('ios_install_step3')}</li>
+                        <li>${t('ios_install_step4')}</li>
+                    </ol>
+                    <button onclick="document.getElementById('iosInstallModal').remove()" class="btn" style="width:100%;">${t('ios_install_close')}</button>
+                </div>
+            </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+        return;
     }
 
-    // 2. Android/Chrome Native Prompt
     if (deferredPromptForApp) {
         deferredPromptForApp.prompt();
         deferredPromptForApp.userChoice.then((choiceResult) => {
@@ -1323,7 +1363,6 @@ function installPWA(appUrl, manifestUrl) {
             deferredPromptForApp = null;
         });
     } else {
-        // 3. Fallback (e.g., desktop browser without prompt support)
         window.location.href = appUrl;
     }
 }100;
