@@ -1333,48 +1333,34 @@ window.addEventListener('beforeinstallprompt', (e) => {
 });
 
 function installPWA(appUrl, manifestUrl) {
-    // 1. Robust iOS detection (covers iPads on MacOS)
+    // SUPER AGGRESSIVE iOS DETECTION
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     
-    console.log("Install button clicked. isIOS:", isIOS, "Prompt available:", !!deferredPromptForApp);
-
     if (isIOS) {
-        // Create the modal HTML
-        const modalHtml = `
-            <div id="iosInstallModal" style="position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:999999; display:flex; align-items:center; justify-content:center; padding:20px;">
-                <div style="background:var(--surface); padding:24px; border-radius:16px; max-width:400px; width:100%; box-shadow:0 10px 30px rgba(0,0,0,0.2); border:1px solid var(--border); text-align:center;">
-                    <h3 style="color:var(--primary); margin-bottom:16px; font-size:1.2rem;">${t('ios_install_title')}</h3>
-                    <ol style="text-align:left; padding-left:20px; margin-bottom:20px; line-height:1.8; color:var(--text-main);">
-                        <li>${t('ios_install_step1')}</li>
-                        <li>${t('ios_install_step2')}</li>
-                        <li>${t('ios_install_step3')}</li>
-                        <li>${t('ios_install_step4')}</li>
-                    </ol>
-                    <button onclick="document.getElementById('iosInstallModal').remove()" class="btn" style="width:100%;">${t('ios_install_close')}</button>
-                </div>
-            </div>
-        `;
-        
-        // Remove old modal if it exists to prevent duplicates
-        const oldModal = document.getElementById('iosInstallModal');
-        if (oldModal) oldModal.remove();
-        
-        // Inject new modal
-        document.body.insertAdjacentHTML('beforeend', modalHtml);
-        return; // Stop further execution
+        // Un-missable red box
+        const div = document.createElement('div');
+        div.style.position = 'fixed';
+        div.style.top = '0';
+        div.style.left = '0';
+        div.style.width = '100%';
+        div.style.height = '100%';
+        div.style.backgroundColor = 'red';
+        div.style.zIndex = '999999';
+        div.style.color = 'white';
+        div.style.padding = '20px';
+        div.style.fontSize = '20px';
+        div.innerHTML = '<h1>iOS DETECTED</h1><p>If you see this red screen, the iOS check works. You must add to home screen via Safari Share menu.</p><button onclick="this.parentElement.remove()">Close</button>';
+        document.body.appendChild(div);
+        return;
     }
 
-    // 2. Android/Chrome Native Prompt
+    // ... rest of your function for Android/Desktop
     if (deferredPromptForApp) {
         deferredPromptForApp.prompt();
         deferredPromptForApp.userChoice.then((choiceResult) => {
-            if (choiceResult.outcome === 'accepted') {
-                console.log('User installed the app!');
-            }
             deferredPromptForApp = null;
         });
     } else {
-        // 3. Fallback (Desktop)
         window.location.href = appUrl;
     }
 }100;
