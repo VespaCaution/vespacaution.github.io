@@ -1343,14 +1343,14 @@ function installPWA(appUrl, manifestUrl) {
         const modalHtml = `
             <div id="iosInstallModal" style="position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:999999; display:flex; align-items:center; justify-content:center; padding:20px;">
                 <div style="background:var(--surface); padding:24px; border-radius:16px; max-width:400px; width:100%; box-shadow:0 10px 30px rgba(0,0,0,0.2); border:1px solid var(--border); text-align:center;">
-                    <h3 style="color:var(--primary); margin-bottom:16px; font-size:1.2rem;">${t('ios_install_title') || '📲 Installer sur iOS'}</h3>
+                    <h3 style="color:var(--primary); margin-bottom:16px; font-size:1.2rem;">${t('ios_install_title')}</h3>
                     <ol style="text-align:left; padding-left:20px; margin-bottom:20px; line-height:1.8; color:var(--text-main);">
-                        <li>${t('ios_install_step1') || 'Ouvrez ce site dans <strong>Safari</strong>'}</li>
-                        <li>${t('ios_install_step2') || 'Appuyez sur <strong>Partager</strong>'}</li>
-                        <li>${t('ios_install_step3') || 'Choisissez <strong>Sur l\\'écran d\\'accueil</strong>'}</li>
-                        <li>${t('ios_install_step4') || 'Appuyez sur <strong>Ajouter</strong>'}</li>
+                        <li>${t('ios_install_step1')}</li>
+                        <li>${t('ios_install_step2')}</li>
+                        <li>${t('ios_install_step3')}</li>
+                        <li>${t('ios_install_step4')}</li>
                     </ol>
-                    <button onclick="document.getElementById('iosInstallModal').remove()" class="btn" style="width:100%;">${t('ios_install_close') || 'J\\'ai compris'}</button>
+                    <button onclick="document.getElementById('iosInstallModal').remove()" class="btn" style="width:100%;">${t('ios_install_close')}</button>
                 </div>
             </div>
         `;
