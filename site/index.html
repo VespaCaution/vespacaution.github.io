@@ -1311,6 +1311,7 @@ search_tag_app: "App", search_tag_page: "Pagina", search_tag_blog: "Blog", searc
     });
     render();
 }
+// --- DROPDOWN LOGIC ---
 function toggleAppDropdown(btn) {
     const container = btn.closest('.app-dropdown');
     const menu = container?.querySelector('.app-dropdown-menu');
@@ -1349,36 +1350,34 @@ window.addEventListener('beforeinstallprompt', (e) => {
 });
 
 function installPWA(appUrl, manifestUrl) {
-    // 1. Check if the user is on iOS (iPhone/iPad)
-    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-    
-    if (isIOS) {
-        // iOS DOES NOT support automatic install prompts.
-        // Show manual instructions instead.
-        alert("📲 Pour installer cette application sur iPhone/iPad :\n\n1. Ouvrez ce site dans Safari\n2. Appuyez sur le bouton Partager (carré avec flèche vers le haut) en bas de l'écran\n3. Faites défiler et choisissez « Sur l'écran d'accueil »\n4. Appuyez sur « Ajouter » en haut à droite.");
-        return;
-    }
+    const existingManifest = document.querySelector('link[rel="manifest"]');
+    if (existingManifest) existingManifest.remove();
 
-    // 2. For Android / Chrome / Edge (where the native prompt is supported)
-    if (deferredPromptForApp) {
-        deferredPromptForApp.prompt();
-        deferredPromptForApp.userChoice.then((choiceResult) => {
-            if (choiceResult.outcome === 'accepted') {
-                console.log('User installed the app!');
-            }
-            deferredPromptForApp = null;
-        });
-    } else {
-        // Fallback if the prompt isn't available (e.g., already installed or unsupported browser)
-        // Just open the app so they can use it or install it from there.
-        window.location.href = appUrl;
-    }
-}
+    const link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = manifestUrl;
+    document.head.appendChild(link);
 
-function t(key) {
-    return (translations[currentLang] && translations[currentLang][key]) ? translations[currentLang][key] : key;
+    setTimeout(() => {
+        if (deferredPromptForApp) {
+            deferredPromptForApp.prompt();
+            deferredPromptForApp.userChoice.then((choiceResult) => {
+                if (choiceResult.outcome === 'accepted') {
+                    console.log('User installed the app!');
+                }
+                deferredPromptForApp = null;
+                link.remove(); 
+            });
+        } else {
+            window.location.href = appUrl;
+        }
+    }, 100);
 }
-        const appsConfig = {
+        function t(key) {
+            return (translations[currentLang] && translations[currentLang][key]) ? translations[currentLang][key] : key;
+        }
+  
+    const appsConfig = {
     'vespatimer': {
         title: 'VespaTimer',
         icon: '<img src="../apps/vespatimer/icon.png" style="width:30px; height:30px; border-radius:5px; vertical-align:middle; margin-right:8px;">',
@@ -1406,13 +1405,16 @@ function t(key) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/vespatimer/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                            </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../apps/vespatimer/index.html'"><img src="web.png" alt="Web"> Open in Browser</button>
-                        <button onclick="installPWA('../apps/vespatimer/index.html', '../apps/vespatimer/manifest.json', this)"><img src="pwa.png" alt="PWA"> Install App</button>
+                        <button onclick="window.location.href='../apps/vespatimer/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Open in Browser</button>
+                        <button onclick="installPWA('../apps/vespatimer/index.html', '../apps/vespatimer/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Install App</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1441,13 +1443,16 @@ function t(key) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/vespatimer/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                            </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../apps/vespatimer/index.html'"><img src="web.png" alt="Web"> Ouvrir dans le navigateur</button>
-                        <button onclick="installPWA('../apps/vespatimer/index.html', '../apps/vespatimer/manifest.json', this)"><img src="pwa.png" alt="PWA"> Installer l'app</button>
+                        <button onclick="window.location.href='../apps/vespatimer/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Ouvrir dans le navigateur</button>
+                        <button onclick="installPWA('../apps/vespatimer/index.html', '../apps/vespatimer/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Installer l'app</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1476,13 +1481,16 @@ function t(key) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/vespatimer/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                            </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../apps/vespatimer/index.html'"><img src="web.png" alt="Web"> Im Browser öffnen</button>
-                        <button onclick="installPWA('../apps/vespatimer/index.html', '../apps/vespatimer/manifest.json', this)"><img src="pwa.png" alt="PWA"> App installieren</button>
+                        <button onclick="window.location.href='../apps/vespatimer/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Im Browser öffnen</button>
+                        <button onclick="installPWA('../apps/vespatimer/index.html', '../apps/vespatimer/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> App installieren</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1511,13 +1519,16 @@ function t(key) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/vespatimer/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                            </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../apps/vespatimer/index.html'"><img src="web.png" alt="Web"> Apri nel browser</button>
-                        <button onclick="installPWA('../apps/vespatimer/index.html', '../apps/vespatimer/manifest.json', this)"><img src="pwa.png" alt="PWA"> Installa app</button>
+                        <button onclick="window.location.href='../apps/vespatimer/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Apri nel browser</button>
+                        <button onclick="installPWA('../apps/vespatimer/index.html', '../apps/vespatimer/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Installa app</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1546,13 +1557,16 @@ function t(key) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/vespatimer/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                            </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../apps/vespatimer/index.html'"><img src="web.png" alt="Web"> Avrir en navigatur</button>
-                        <button onclick="installPWA('../apps/vespatimer/index.html', '../apps/vespatimer/manifest.json', this)"><img src="pwa.png" alt="PWA"> Installar l'app</button>
+                        <button onclick="window.location.href='../apps/vespatimer/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Avrir en navigatur</button>
+                        <button onclick="installPWA('../apps/vespatimer/index.html', '../apps/vespatimer/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Installar l'app</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1588,13 +1602,16 @@ function t(key) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/apiguide/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                       </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../apps/apiguide/index.html'"><img src="web.png" alt="Web"> Open in Browser</button>
-                        <button onclick="installPWA('../apps/apiguide/index.html', '../apps/apiguide/manifest.json', this)"><img src="pwa.png" alt="PWA"> Install App</button>
+                        <button onclick="window.location.href='../apps/apiguide/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Open in Browser</button>
+                        <button onclick="installPWA('../apps/apiguide/index.html', '../apps/apiguide/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Install App</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1616,13 +1633,16 @@ function t(key) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/apiguide/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                          </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../apps/apiguide/index.html'"><img src="web.png" alt="Web"> Ouvrir dans le navigateur</button>
-                        <button onclick="installPWA('../apps/apiguide/index.html', '../apps/apiguide/manifest.json', this)"><img src="pwa.png" alt="PWA"> Installer l'app</button>
+                        <button onclick="window.location.href='../apps/apiguide/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Ouvrir dans le navigateur</button>
+                        <button onclick="installPWA('../apps/apiguide/index.html', '../apps/apiguide/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Installer l'app</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1644,13 +1664,16 @@ function t(key) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/apiguide/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                            </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../apps/apiguide/index.html'"><img src="web.png" alt="Web"> Im Browser öffnen</button>
-                        <button onclick="installPWA('../apps/apiguide/index.html', '../apps/apiguide/manifest.json', this)"><img src="pwa.png" alt="PWA"> App installieren</button>
+                        <button onclick="window.location.href='../apps/apiguide/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Im Browser öffnen</button>
+                        <button onclick="installPWA('../apps/apiguide/index.html', '../apps/apiguide/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> App installieren</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1672,13 +1695,16 @@ function t(key) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/apiguide/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                            </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../apps/apiguide/index.html'"><img src="web.png" alt="Web"> Apri nel browser</button>
-                        <button onclick="installPWA('../apps/apiguide/index.html', '../apps/apiguide/manifest.json', this)"><img src="pwa.png" alt="PWA"> Installa app</button>
+                        <button onclick="window.location.href='../apps/apiguide/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Apri nel browser</button>
+                        <button onclick="installPWA('../apps/apiguide/index.html', '../apps/apiguide/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Installa app</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1700,13 +1726,16 @@ function t(key) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/apiguide/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                            </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../apps/apiguide/index.html'"><img src="web.png" alt="Web"> Avrir en navigatur</button>
-                        <button onclick="installPWA('../apps/apiguide/index.html', '../apps/apiguide/manifest.json', this)"><img src="pwa.png" alt="PWA"> Installar l'app</button>
+                        <button onclick="window.location.href='../apps/apiguide/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Avrir en navigatur</button>
+                        <button onclick="installPWA('../apps/apiguide/index.html', '../apps/apiguide/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Installar l'app</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1747,13 +1776,16 @@ function t(key) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/alvearcheck/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                           </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../apps/alvearcheck/index.html'"><img src="web.png" alt="Web"> Open in Browser</button>
-                        <button onclick="installPWA('../apps/alvearcheck/index.html', '../apps/alvearcheck/manifest.json', this)"><img src="pwa.png" alt="PWA"> Install App</button>
+                        <button onclick="window.location.href='../apps/alvearcheck/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Open in Browser</button>
+                        <button onclick="installPWA('../apps/alvearcheck/index.html', '../apps/alvearcheck/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Install App</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1782,13 +1814,16 @@ function t(key) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/alvearcheck/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                            </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../apps/alvearcheck/index.html'"><img src="web.png" alt="Web"> Ouvrir dans le navigateur</button>
-                        <button onclick="installPWA('../apps/alvearcheck/index.html', '../apps/alvearcheck/manifest.json', this)"><img src="pwa.png" alt="PWA"> Installer l'app</button>
+                        <button onclick="window.location.href='../apps/alvearcheck/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Ouvrir dans le navigateur</button>
+                        <button onclick="installPWA('../apps/alvearcheck/index.html', '../apps/alvearcheck/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Installer l'app</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1817,13 +1852,16 @@ function t(key) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/alvearcheck/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                           </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../apps/alvearcheck/index.html'"><img src="web.png" alt="Web"> Im Browser öffnen</button>
-                        <button onclick="installPWA('../apps/alvearcheck/index.html', '../apps/alvearcheck/manifest.json', this)"><img src="pwa.png" alt="PWA"> App installieren</button>
+                        <button onclick="window.location.href='../apps/alvearcheck/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Im Browser öffnen</button>
+                        <button onclick="installPWA('../apps/alvearcheck/index.html', '../apps/alvearcheck/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> App installieren</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1852,13 +1890,16 @@ function t(key) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/alvearcheck/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                            </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../apps/alvearcheck/index.html'"><img src="web.png" alt="Web"> Apri nel browser</button>
-                        <button onclick="installPWA('../apps/alvearcheck/index.html', '../apps/alvearcheck/manifest.json', this)"><img src="pwa.png" alt="PWA"> Installa app</button>
+                        <button onclick="window.location.href='../apps/alvearcheck/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Apri nel browser</button>
+                        <button onclick="installPWA('../apps/alvearcheck/index.html', '../apps/alvearcheck/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Installa app</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1887,13 +1928,16 @@ function t(key) {
                 <div class="app-dropdown">
                     <div class="split-app-btn">
                         <a href="../apps/alvearcheck/index.html" class="btn-main">${t('btn_open')}</a>
-                        <button type="button" class="btn-toggle" onclick="toggleAppDropdown(this)" aria-expanded="false">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </button>
-                    </div>
+                        <button
+    type="button"
+    class="btn-toggle"
+    onclick="toggleAppDropdown(this)"
+    aria-expanded="false"
+>▼</button>
+                                            </div>
                     <div class="app-dropdown-menu">
-                        <button onclick="window.location.href='../apps/alvearcheck/index.html'"><img src="web.png" alt="Web"> Avrir en navigatur</button>
-                        <button onclick="installPWA('../apps/alvearcheck/index.html', '../apps/alvearcheck/manifest.json', this)"><img src="pwa.png" alt="PWA"> Installar l'app</button>
+                        <button onclick="window.location.href='../apps/alvearcheck/index.html'"><img src="web.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Avrir en navigatur</button>
+                        <button onclick="installPWA('../apps/alvearcheck/index.html', '../apps/alvearcheck/manifest.json')"><img src="pwa.png" style="width:20px;height:20px;vertical-align:middle;margin-right:8px;"> Installar l'app</button>
                     </div>
                 </div>
                 <div class="accordion">
@@ -1909,7 +1953,6 @@ function t(key) {
         }
     }
 };
-
         // ==========================================
         // 3. PAGE TEMPLATES
         // ==========================================
