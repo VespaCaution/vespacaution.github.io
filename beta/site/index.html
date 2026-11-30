@@ -1318,17 +1318,16 @@ window.addEventListener('beforeinstallprompt', (e) => {
 });
 
 function installPWA(appUrl, manifestUrl, btnElement) {
+    // 1. iOS Detection
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || 
                   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ||
                   (navigator.userAgent.includes("Mac") && "ontouchend" in document);
 
     if (isIOS) {
         if (btnElement) btnElement.blur();
-
         const modal = document.createElement('div');
         modal.id = 'iosInstallModal';
         modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:999999;display:flex;align-items:center;justify-content:center;padding:20px;';
-        
         modal.innerHTML = `
             <div style="background:var(--surface);padding:24px;border-radius:16px;max-width:400px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,0.2);border:1px solid var(--border);text-align:center;">
                 <h3 style="color:var(--primary);margin-bottom:16px;font-size:1.2rem;">${t('ios_install_title')}</h3>
@@ -1341,12 +1340,13 @@ function installPWA(appUrl, manifestUrl, btnElement) {
                 <button type="button" onclick="document.getElementById('iosInstallModal').remove()" class="btn" style="width:100%;">${t('ios_install_close')}</button>
             </div>
         `;
-        
         document.body.appendChild(modal);
         return;
     }
 
+    // 2. For Android/Chrome: Check if the current site has a prompt
     if (deferredPromptForApp) {
+        // If we are already on the app's page, use the native prompt
         deferredPromptForApp.prompt();
         deferredPromptForApp.userChoice.then((choiceResult) => {
             if (choiceResult.outcome === 'accepted') {
@@ -1355,7 +1355,9 @@ function installPWA(appUrl, manifestUrl, btnElement) {
             deferredPromptForApp = null;
         });
     } else {
-        window.location.href = appUrl;
+        // 3. Fallback: Open the app in a new tab with a query parameter
+        // The app's own JavaScript will handle the install prompt when it loads
+        window.open(appUrl + '?action=install', '_blank');
     }
 }
 
