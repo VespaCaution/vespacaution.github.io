@@ -1399,7 +1399,8 @@ function cancelLongPress(){clearTimeout(longPressTimer);}
 function renderAll(){
    var maxFlights = getMaxFlights();
 var maxFlightsLabel = currentUser ? '∞' : maxFlights;
-var badgeHtml = '<span class="badge flight-badge">✅ ' + h.flights.length + '/' + maxFlightsLabel + ' vols</span>';
+var flightCount = h?.flights?.length || 0;
+var badgeHtml = '<span class="badge flight-badge">✅ ' + flightCount + '/' + maxFlightsLabel + ' vols</span>';
     var container=document.getElementById('hornetContainer');var html='';
     for(var idx=0;idx<hornets.length;idx++){
         var h=hornets[idx],avg=getAvg(h),dist=getDist(avg),fc=h.flights.length;
