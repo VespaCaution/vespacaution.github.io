@@ -623,7 +623,20 @@ function toggleNestShape() {
 }
 
 function sendNotification(title,body){if(!notificationsEnabled)return;if('Notification'in window&&Notification.permission==='granted'){if(navigator.serviceWorker){navigator.serviceWorker.ready.then(function(reg){reg.showNotification(title,{body:body,icon:'icon.png',badge:'icon.png'});});}else{try{new Notification(title,{body:body,icon:'icon.png'});}catch(e){}}}}
-function toggleNotifications() {
+function updateNotifButton() {
+  const btn = document.getElementById('notif-btn'); // Remplace par l'ID réel de ton bouton
+  if (!btn) return;
+
+  if (notificationsEnabled) {
+    btn.classList.add('active');
+    btn.textContent = 'Notifications : Activées'; // Ou ton système de traduction t(...)
+  } else {
+    btn.classList.remove('active');
+    btn.textContent = 'Notifications : Désactivées';
+  }
+}
+
+    function toggleNotifications() {
   notificationsEnabled = !notificationsEnabled;
   localStorage.setItem('notif_enabled', notificationsEnabled);
   updateNotifButton();
