@@ -491,6 +491,7 @@ function applyTranslations(){var els=document.querySelectorAll('[data-lang]');fo
     function debouncedSave(){clearTimeout(debounceTimer);debounceTimer=setTimeout(saveAll,500);}
 function createHornet(name){var usedColors=hornets.filter(function(h){return h.color}).map(function(h){return h.color});var assignedColor=null;for(var j=0;j<COLORS.length;j++){if(usedColors.indexOf(COLORS[j])===-1){assignedColor=COLORS[j];break;}}if(!assignedColor)assignedColor=COLORS[0];return{id:Date.now()+Math.random(),name:name||'Frelon 1',direction:0,flights:[],timerRunning:false,timerStart:null,elapsedSeconds:0,color:assignedColor};}
 
+function toggleTimer(id){var h=hornets.find(function(x){return x.id===id});if(!h)return;if(h.timerRunning){stopTimer(id);}else{startTimer(id);}}
 function getAvg(h){if(!h.flights.length)return 0;var s=0;for(var i=0;i<h.flights.length;i++)s+=h.flights[i];return s/h.flights.length;}
 function getDist(avg){if(avg<=30)return 0;return(avg-30)*2.5;}
 function getNestCoordsForHornet(h,loc){var d=getDist(getAvg(h));if(d<=0)return null;var rad=(h.direction*Math.PI)/180;var l=loc||surveyLocation;return{lat:l.lat+(d/111320)*Math.cos(rad),lng:l.lng+(d/(111320*Math.cos(l.lat*Math.PI/180)))*Math.sin(rad),distance:d,direction:h.direction};}
@@ -623,20 +624,9 @@ function toggleNestShape() {
 }
 
 function sendNotification(title,body){if(!notificationsEnabled)return;if('Notification'in window&&Notification.permission==='granted'){if(navigator.serviceWorker){navigator.serviceWorker.ready.then(function(reg){reg.showNotification(title,{body:body,icon:'icon.png',badge:'icon.png'});});}else{try{new Notification(title,{body:body,icon:'icon.png'});}catch(e){}}}}
-function updateNotifButton() {
-  const btn = document.getElementById('notif-btn'); // Remplace par l'ID réel de ton bouton
-  if (!btn) return;
+function updateNotifButton(){var btn=document.getElementById('notifBtnLabel');if(btn){btn.textContent=notificationsEnabled?'✅ ON':'🔕 OFF';}}
 
-  if (notificationsEnabled) {
-    btn.classList.add('active');
-    btn.textContent = 'Notifications : Activées'; // Ou ton système de traduction t(...)
-  } else {
-    btn.classList.remove('active');
-    btn.textContent = 'Notifications : Désactivées';
-  }
-}
-
-    function toggleNotifications() {
+function toggleNotifications() {
   notificationsEnabled = !notificationsEnabled;
   localStorage.setItem('notif_enabled', notificationsEnabled);
   updateNotifButton();
@@ -653,12 +643,57 @@ function updateNotifButton() {
           showToast(t('notif_denied'));
         }
       });
-    } else if ('Notification' in window && Notification.permission === 'granted') {
+    } else {
       showToast(t('notif_enabled'));
     }
+  } else {
+    showToast(t('notif_disabled'));
   }
 }
 
+// --- FONCTIONS MANQUANTES À RESTAURER ---
+function startTimer(id) {
+  var h=hornets.find(function(x){return x.id===id});
+  if(!h||h.timerRunning||h.flights.length>=5) return;
+  h.timerRunning=true;
+  h.timerStart=Date.now()-(h.elapsedSeconds*1000);
+  renderAll();
+  saveAll();
+  if(!window._timerInterval) {
+    window._timerInterval = setInterval(function(){
+      var anyRunning = false;
+      for(var i=0;i<hornets.length;i++){
+        if(hornets[i].timerRunning){
+          anyRunning = true;
+          var disp = document.getElementById('timer_'+hornets[i].id);
+          if(disp){
+            var elapsed = Math.floor((Date.now()-hornets[i].timerStart)/1000);
+            disp.textContent = Math.floor(elapsed/60).toString().padStart(2,'0') + ':' + (elapsed%60).toString().padStart(2,'0');
+          }
+        }
+      }
+      if(!anyRunning){
+        clearInterval(window._timerInterval);
+        window._timerInterval = null;
+      }
+    }, 1000);
+  }
+}
+
+function openModal(id){
+  document.getElementById(id).style.display='flex';
+  if(id==='optionsModal'){
+    var cb=document.getElementById('satelliteToggle'); 
+    if(cb) cb.checked = satelliteEnabled;
+    var btn=document.getElementById('nestShapeBtn'); 
+    if(btn) btn.textContent = nestShape==='fan' ? '📡 Fan' : '⬭ Oval';
+  }
+}
+
+function closeModal(id){
+  document.getElementById(id).style.display='none';
+  if(id==='compassModal') stopCompass();
+}
     function resetTimer(id){var h=hornets.find(function(x){return x.id===id});if(!h)return;h.timerRunning=false;h.timerStart=null;h.elapsedSeconds=0;renderAll();saveAll();}
 function addManualTime(id){var h=hornets.find(function(x){return x.id===id});if(!h||h.flights.length>=5)return;var inp=document.getElementById('mt_'+id);if(!inp)return;var v=parseInt(inp.value);if(isNaN(v)||v<=0){showAlert(t('invalid_time'),'❌');return;}h.flights.push(v);if(h.flights.length>5)h.flights.shift();inp.value='';renderAll();saveAll();}
 function updateDir(id,val){var h=hornets.find(function(x){return x.id===id});if(!h)return;h.direction=Math.min(359,Math.max(0,parseInt(val)||0));saveAll();if(map)drawAnalysis();}
