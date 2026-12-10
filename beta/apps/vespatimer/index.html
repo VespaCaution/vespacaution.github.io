@@ -82,9 +82,10 @@
         .bottom-bar { position:fixed; bottom:0; left:0; right:0; background:var(--card); padding:10px 8px; box-shadow:0 -2px 10px rgba(0,0,0,0.15); z-index:9999; display:flex; justify-content:space-around; gap:4px; border-top:1px solid var(--border); }
         .compass-btn { background:var(--bg); border:2px solid var(--gold); border-radius:50%; width:44px; height:44px; font-size:1.3rem; cursor:pointer; display:flex; align-items:center; justify-content:center; color:var(--text); }
         .history-actions { display:flex; gap:4px; margin-top:6px; }
-        .color-dot { width:35px; height:35px; border-radius:50%; cursor:pointer; border:3px solid var(--card); transition:transform 0.2s; }
+        .color-dot { width:35px; height:35px; border-radius:50%; cursor:pointer; border:3px solid var(--card); transition:transform 0.2s; box-sizing:border-box; }
         .color-dot:hover { transform:scale(1.2); }
-        .color-dot.selected { border-color:var(--text); }
+        .color-dot.selected { border-color:var(--text) !important; transform:scale(1.1); }
+        .color-dot[style*="background:#ffffff"], .color-dot[style*="background: #ffffff"], .color-dot[style*="background:white"], .color-dot[style*="background: white"] { border: 3px solid #ccc !important; }
         .header a:active { transform:scale(0.9); opacity:0.7; }
         button,a,[onclick] { -webkit-tap-highlight-color:transparent; }
         .custom-alert-overlay { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:100002; justify-content:center; align-items:center; }
@@ -129,18 +130,16 @@
             .flight-item { font-size:0.75rem; padding:2px 6px; background:#eee; }
             hr { margin:6px 0 !important; }
         }
+        
         @media (prefers-color-scheme: dark) {
+            button, .btn-gold, .btn-red, .btn-sm, .lang-select, .custom-alert-button, button[onclick], input[type="submit"] {
+                border: 1px solid #ffffff !important;
+            }
             div[style*="background: white"], div[style*="background: #fff"], div[style*="background: #fdf8e8"], div[style*="background: #fcf8f0"], div[style*="background: #faf4ea"], div[style*="background: #f9f4e8"], div[style*="background: #fefaf2"] { background-color: var(--card) !important; border-color: var(--border) !important; color: var(--text) !important; }
             div[style*="background: #fff3cd"], div[style*="background: #fef9e7"] { background-color: #3d3326 !important; color: #ffd54f !important; border: 1px solid var(--gold) !important; }
-            .btn-gold { background-color: var(--gold) !important; color: #121212 !important; border: none; }
+            .btn-gold { background-color: var(--gold) !important; color: #121212 !important; }
             .btn-sm { background-color: var(--bg) !important; color: var(--text) !important; }
             .custom-alert-button { color: #121212 !important; }
-        }
-        @media (prefers-color-scheme: dark) {
-            #hornetList div[style*="background: white"], #hornetList div[style*="background: #fff"], #hornetList div[style*="background: #fdf8e8"], #hornetList div[style*="background: #fcf8f0"], #hornetList div[style*="background: #faf4ea"], #hornetList div[style*="background: #f9f4e8"] { background-color: #1e1e1e !important; border: 1px solid #444 !important; }
-            #hornetList div[style*="background: white"] input, #hornetList div[style*="background: #fff"] input { background-color: #121212 !important; color: #f0f0f0 !important; border-color: #444 !important; }
-            button[style*="var(--danger)"] { border: 1px solid #ffffff !important; }
-            .lang-select, button[onclick="showHistory()"], button[onclick="resetAll()"] { border: 1px solid #ffffff !important; }
         }
     </style>
 </head>
@@ -355,7 +354,7 @@ function createOval(center,dirDeg){var pts=[];var hw=100,hh=50;var dirRad=(dirDe
 
 function createFan(center, dirDeg, distance) {
   var pts = [];
-  var halfAngle = 25 * Math.PI / 180;
+  var halfAngle = 30 * Math.PI / 180;
   var dirRad = (dirDeg * Math.PI) / 180;
   var length = Math.max(distance * 1.2, 80); 
   var apex = { lat: center.lat, lng: center.lng };
@@ -367,7 +366,15 @@ function createFan(center, dirDeg, distance) {
       apex.lng + (length / (111320 * Math.cos(apex.lat * Math.PI / 180))) * Math.sin(a)
     ));
   }
-  pts.push(L.latLng(apex.lat, apex.lng));
+  var innerRadius = length * 0.2;
+  var innerSteps = 12;
+  for (var i = innerSteps; i >= 0; i--) {
+    var a = dirRad - halfAngle + (2 * halfAngle) * (i / innerSteps);
+    pts.push(L.latLng(
+      apex.lat + (innerRadius / 111320) * Math.cos(a),
+      apex.lng + (innerRadius / (111320 * Math.cos(apex.lat * Math.PI / 180))) * Math.sin(a)
+    ));
+  }
   return pts;
 }
 
@@ -665,7 +672,9 @@ function updateBaseLayer(){
     targetLayer = (inCH && zoom>=14) ? swisstopoLayer : osmLayer;
   }
   if(currentLayer!==targetLayer){
-    if(currentLayer)map.removeLayer(currentLayer);
+    if(currentLayer){
+      map.removeLayer(currentLayer);
+    }
     currentLayer=targetLayer;
     currentLayer.addTo(map);
     setTimeout(function(){if(currentLayer)currentLayer.redraw();},50);
@@ -710,10 +719,14 @@ function drawAnalysis(histData){
   for(var i=0;i<mapLines.length;i++){if(map.hasLayer(mapLines[i]))map.removeLayer(mapLines[i]);}
   mapLines=[];
   var preds=[];
+  var isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
   for(var idx=0;idx<hornets.length;idx++){
     var h=hornets[idx];
     if(!h.flights.length)continue;
     var c=h.color||COLORS[idx%COLORS.length];
+    if (isDark && (c === '#1a1a1a' || c === '#000000')) {
+        c = '#ffffff';
+    }
     var nd=getNestCoordsForHornet(h,surveyLocation);
     if(!nd)continue;
     var pot=L.latLng(surveyLocation.lat,surveyLocation.lng);
@@ -746,6 +759,9 @@ mapLines.push(L.polygon(shape, {color:c, fillOpacity: nestShape==='fan'?0.2:0.15
             var dm=(avg-30)*2.5;
             if(dm>0){
               var c2=hh.color||'#999';
+              if (isDark && (c2 === '#1a1a1a' || c2 === '#000000')) {
+                  c2 = '#ffffff';
+              }
               var dr=(hh.direction*Math.PI)/180;
               var nh=L.latLng(e.location.lat+(dm/111320)*Math.cos(dr),e.location.lng+(dm/(111320*Math.cos(e.location.lat*Math.PI/180)))*Math.sin(dr));
               mapLines.push(L.polyline([hp,nh],{color:c2,weight:2,dashArray:'3,7',opacity:0.6}).addTo(map));
@@ -824,10 +840,78 @@ function captureMapCanvas(callback) {
     leafletImage(map, function(err, tileCanvas) {
         if (err || !tileCanvas) { callback(null); return; }
         var ctx = tileCanvas.getContext('2d');
-        for (var i = 0; i < hornets.length; i++) { var h = hornets[i]; if (!h.flights.length) continue; var c = h.color || COLORS[i % COLORS.length]; var nd = getNestCoordsForHornet(h, surveyLocation); if (!nd) continue; var potPt = map.latLngToContainerPoint([surveyLocation.lat, surveyLocation.lng]); var nestPt = map.latLngToContainerPoint([nd.lat, nd.lng]); ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.moveTo(potPt.x, potPt.y); ctx.lineTo(nestPt.x, nestPt.y); ctx.stroke(); ctx.setLineDash([]); }
-        for (var j = 0; j < hornets.length; j++) { var hj = hornets[j]; if (!hj.flights.length) continue; var cj = hj.color || COLORS[j % COLORS.length]; var ndj = getNestCoordsForHornet(hj, surveyLocation); if (!ndj) continue; var ovalPts = createOval(L.latLng(ndj.lat, ndj.lng), ndj.direction); ctx.beginPath(); for (var k = 0; k < ovalPts.length; k++) { var p = map.latLngToContainerPoint(ovalPts[k]); if (k === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); } ctx.closePath(); ctx.fillStyle = cj + '26'; ctx.fill(); ctx.strokeStyle = cj; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]); }
-        for (var m = 0; m < hornets.length; m++) { var hm = hornets[m]; if (!hm.flights.length) continue; var cm = hm.color || COLORS[m % COLORS.length]; var ndm = getNestCoordsForHornet(hm, surveyLocation); if (!ndm) continue; var nestPtm = map.latLngToContainerPoint([ndm.lat, ndm.lng]); ctx.beginPath(); ctx.arc(nestPtm.x, nestPtm.y, 7, 0, Math.PI * 2); ctx.fillStyle = cm; ctx.globalAlpha = 0.7; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = cm; ctx.lineWidth = 2; ctx.stroke(); }
-        var potPt2 = map.latLngToContainerPoint([surveyLocation.lat, surveyLocation.lng]); ctx.beginPath(); ctx.arc(potPt2.x, potPt2.y, 11, 0, Math.PI * 2); ctx.fillStyle = '#d4a853'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🍯', potPt2.x, potPt2.y);
+        var isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        for (var i = 0; i < hornets.length; i++) { 
+            var h = hornets[i]; 
+            if (!h.flights.length) continue; 
+            var c = h.color || COLORS[i % COLORS.length]; 
+            if (isDark && (c === '#1a1a1a' || c === '#000000')) { c = '#ffffff'; }
+            var nd = getNestCoordsForHornet(h, surveyLocation); 
+            if (!nd) continue; 
+            var potPt = map.latLngToContainerPoint([surveyLocation.lat, surveyLocation.lng]); 
+            var nestPt = map.latLngToContainerPoint([nd.lat, nd.lng]); 
+            ctx.strokeStyle = c; 
+            ctx.lineWidth = 3; 
+            ctx.setLineDash([6, 6]); 
+            ctx.beginPath(); 
+            ctx.moveTo(potPt.x, potPt.y); 
+            ctx.lineTo(nestPt.x, nestPt.y); 
+            ctx.stroke(); 
+            ctx.setLineDash([]); 
+        }
+        for (var j = 0; j < hornets.length; j++) { 
+            var hj = hornets[j]; 
+            if (!hj.flights.length) continue; 
+            var cj = hj.color || COLORS[j % COLORS.length]; 
+            if (isDark && (cj === '#1a1a1a' || cj === '#000000')) { cj = '#ffffff'; }
+            var ndj = getNestCoordsForHornet(hj, surveyLocation); 
+            if (!ndj) continue; 
+            var ovalPts = createOval(L.latLng(ndj.lat, ndj.lng), ndj.direction); 
+            ctx.beginPath(); 
+            for (var k = 0; k < ovalPts.length; k++) { 
+                var p = map.latLngToContainerPoint(ovalPts[k]); 
+                if (k === 0) ctx.moveTo(p.x, p.y); 
+                else ctx.lineTo(p.x, p.y); 
+            } 
+            ctx.closePath(); 
+            ctx.fillStyle = cj + '26'; 
+            ctx.fill(); 
+            ctx.strokeStyle = cj; 
+            ctx.lineWidth = 1.5; 
+            ctx.setLineDash([4, 4]); 
+            ctx.stroke(); 
+            ctx.setLineDash([]); 
+        }
+        for (var m = 0; m < hornets.length; m++) { 
+            var hm = hornets[m]; 
+            if (!hm.flights.length) continue; 
+            var cm = hm.color || COLORS[m % COLORS.length]; 
+            if (isDark && (cm === '#1a1a1a' || cm === '#000000')) { cm = '#ffffff'; }
+            var ndm = getNestCoordsForHornet(hm, surveyLocation); 
+            if (!ndm) continue; 
+            var nestPtm = map.latLngToContainerPoint([ndm.lat, ndm.lng]); 
+            ctx.beginPath(); 
+            ctx.arc(nestPtm.x, nestPtm.y, 7, 0, Math.PI * 2); 
+            ctx.fillStyle = cm; 
+            ctx.globalAlpha = 0.7; 
+            ctx.fill(); 
+            ctx.globalAlpha = 1; 
+            ctx.strokeStyle = cm; 
+            ctx.lineWidth = 2; 
+            ctx.stroke(); 
+        }
+        var potPt2 = map.latLngToContainerPoint([surveyLocation.lat, surveyLocation.lng]); 
+        ctx.beginPath(); 
+        ctx.arc(potPt2.x, potPt2.y, 11, 0, Math.PI * 2); 
+        ctx.fillStyle = '#d4a853'; 
+        ctx.fill(); 
+        ctx.strokeStyle = '#ffffff'; 
+        ctx.lineWidth = 3; 
+        ctx.stroke(); 
+        ctx.font = '16px sans-serif'; 
+        ctx.textAlign = 'center'; 
+        ctx.textBaseline = 'middle'; 
+        ctx.fillText('🍯', potPt2.x, potPt2.y);
         callback(tileCanvas);
     });
 }
@@ -1114,17 +1198,68 @@ function showVespafinderChoice(data){document.getElementById('confirmAlertMessag
 
 function resetAll(){showConfirmAlert(t('confirm_reset'),'🔄',function(){saveHist();resumedFromIndex=-1;localStorage.removeItem('resumed_idx');hornets=[createHornet('Frelon 1')];surveyLocation={lat:46.8,lng:6.8,name:''};inspectorName='';notes='';personalInfo={firstName:'',lastName:'',phone:''};collapsedCards={};document.getElementById('locationInput').value='';document.getElementById('locationDisplay').textContent='';document.getElementById('inspectorInput').value='';document.getElementById('notesField').value='';document.getElementById('firstName').value='';document.getElementById('lastName').value='';document.getElementById('phone').value='';localStorage.removeItem('vd');if(map){map.setView([46.8,6.8],16);}updatePotMarker();renderAll();saveAll();showToast(t('new_pot_created'));});}
 
-function changeHornetColor(hornetId){var h=hornets.find(function(x){return x.id===hornetId});if(!h)return;var currentColor=h.color;var html='<div style="display:flex;flex-wrap:wrap;gap:8px;padding:10px;">';for(var i=0;i<COLORS.length;i++){var isSelected=(currentColor===COLORS[i]);html+='<div onclick="selectColor('+hornetId+',\''+COLORS[i]+'\')" class="color-dot'+(isSelected?' selected':'')+'" style="background:'+COLORS[i]+';" title="'+COLORS[i]+'"></div>';}html+='</div>';document.getElementById('colorPickerContent').innerHTML=html;openModal('colorPickerModal');}
-function selectColor(hornetId,color){var h=hornets.find(function(x){return x.id===hornetId});if(!h)return;for(var i=0;i<hornets.length;i++){var existingColor=hornets[i].color;if(hornets[i].id!==hornetId&&existingColor===color){showAlert(t('color_in_use')+' '+hornets[i].name,'🎨');return;}}h.color=color;closeModal('colorPickerModal');saveAll();renderAll();if(map)drawAnalysis();}
+function changeHornetColor(hornetId){
+    var h=hornets.find(function(x){return x.id===hornetId});
+    if(!h)return;
+    var currentColor=h.color;
+    var isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var html='<div style="display:flex;flex-wrap:wrap;gap:8px;padding:10px;">';
+    
+    for(var i=0;i<COLORS.length;i++){
+        var c = COLORS[i];
+        var displayColor = c;
+        
+        // Si on est en mode sombre, on remplace le noir par du blanc pour l'affichage
+        if (isDark && (c === '#1a1a1a' || c === '#000000')) {
+            displayColor = '#ffffff';
+        }
+        
+        var isSelected = (currentColor === COLORS[i]);
+        var extraStyle = (displayColor === '#ffffff') ? ' border: 2px solid #888;' : '';
+        
+        html+='<div onclick="selectColor('+hornetId+',\''+COLORS[i]+'\')" class="color-dot'+(isSelected?' selected':'')+'" style="background:'+displayColor+';'+extraStyle+'" title="'+COLORS[i]+'"></div>';
+    }
+    
+    html+='</div>';
+    document.getElementById('colorPickerContent').innerHTML=html;
+    openModal('colorPickerModal');
+}
+
+function selectColor(hornetId, color){
+  var h = hornets.find(function(x){ return x.id === hornetId; });
+  if (!h) return;
+  
+  for (var i = 0; i < hornets.length; i++) {
+    var existingColor = hornets[i].color;
+    if (hornets[i].id !== hornetId && existingColor === color) {
+      showAlert(t('color_in_use') + ' ' + hornets[i].name, '🎨');
+      return;
+    }
+  }
+  
+  h.color = color;
+  closeModal('colorPickerModal');
+  saveAll();
+  renderAll();
+  if (map) drawAnalysis();
+}
 
 var longPressTimer;
 function startLongPress(hornetId){longPressTimer=setTimeout(function(){changeHornetColor(hornetId);},800);}
 function cancelLongPress(){clearTimeout(longPressTimer);}
 function renderAll(){
     var container=document.getElementById('hornetContainer');var html='';
+    var isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    
     for(var idx=0;idx<hornets.length;idx++){
         var h=hornets[idx],avg=getAvg(h),dist=getDist(avg),fc=h.flights.length;
         var c=h.color||COLORS[idx%COLORS.length];
+        var displayColor = c;
+        
+        if (isDark && (c === '#1a1a1a' || c === '#000000')) {
+            displayColor = '#ffffff';
+        }
+        
         var isCollapsed=collapsedCards[h.id]||false;
         var timerText='00:00';
         if(h.timerRunning&&h.timerStart){var s=Math.floor((Date.now()-h.timerStart)/1000);timerText=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
@@ -1135,11 +1270,11 @@ function renderAll(){
         var flightsHtml='—';
         if(fc){var fs=[];for(var fi=0;fi<h.flights.length;fi++){fs.push('<span class="flight-item">'+h.flights[fi]+'s <button class="flight-delete-btn" onclick="event.stopPropagation();deleteFlight('+h.id+','+fi+')" title="'+t('flight_delete')+'">✕</button></span>');}flightsHtml=fs.join(' ');}
         html+='<div class="hornet-card'+(isCollapsed?' collapsed-card':'')+'">';
-        html+='<div style="width:14px;min-height:100%;background:'+c+';border-radius:16px 0 0 16px;cursor:pointer;flex-shrink:0;" onmousedown="startLongPress('+h.id+')" onmouseup="cancelLongPress()" onmouseleave="cancelLongPress()" ontouchstart="startLongPress('+h.id+')" ontouchend="cancelLongPress()" ontouchcancel="cancelLongPress()"></div>';
+        html+='<div style="width:14px;min-height:100%;background:'+displayColor+';border-radius:16px 0 0 16px;cursor:pointer;flex-shrink:0;" onmousedown="startLongPress('+h.id+')" onmouseup="cancelLongPress()" onmouseleave="cancelLongPress()" ontouchstart="startLongPress('+h.id+')" ontouchend="cancelLongPress()" ontouchcancel="cancelLongPress()"></div>';
         html+='<div style="flex:1;padding:14px;">';
         html+='<div class="hornet-header" onclick="toggleCollapse('+h.id+')">';
         html+='<div style="display:flex;justify-content:space-between;align-items:center;width:100%;flex-wrap:wrap;gap:8px;">';
-        html+='<input class="hornet-name-input" value="'+h.name+'" style="color:'+c+';" onclick="event.stopPropagation()" onchange="updateName('+h.id+',this.value)">';
+        html+='<input class="hornet-name-input" value="'+h.name+'" style="color:'+displayColor+';" onclick="event.stopPropagation()" onchange="updateName('+h.id+',this.value)">';
         html+='<span style="display:flex;align-items:center;gap:6px;"><span class="badge" style="background:'+badgeBg+'">'+badgeText+'</span><span class="collapse-icon'+(isCollapsed?'':' open')+'">▾</span><button class="delete-hornet-btn" onclick="event.stopPropagation();deleteHornet('+h.id+')" title="'+t('delete')+'">✕</button></span>';
         html+='</div>';
         if(isCollapsed){html+='<div class="collapsed-info"><span>🧭 '+h.direction+'°</span><span id="timer_collapsed_'+h.id+'" class="timer-display'+(h.timerRunning?' running':'')+'" style="font-size:1rem;min-width:60px;padding:4px 8px;">'+timerText+'</span></div>';}
