@@ -656,34 +656,38 @@ function initMap(){
   try{
     map=L.map('map',{zoomControl:true}).setView([surveyLocation.lat,surveyLocation.lng],16);
 var osmLayer=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19,minZoom:0,keepBuffer:4,updateWhenIdle:false});
-var swisstopoLayer=L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg',{attribution:'© swisstopo',maxZoom:19,minZoom:14,maxNativeZoom:19,keepBuffer:4,updateWhenIdle:false});
-var swisstopoSatLayer=L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg',{attribution:'© swisstopo',maxZoom:19,minZoom:14,maxNativeZoom:19,keepBuffer:4,updateWhenIdle:false});
+var swisstopoLayer = L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', {attribution:'© swisstopo', maxZoom:19, minZoom:14, maxNativeZoom:19, keepBuffer:4, updateWhenIdle:false});
+var swisstopoSatLayer = L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg', {attribution:'© swisstopo', maxZoom:19, minZoom:14, maxNativeZoom:19, keepBuffer:4, updateWhenIdle:false});
 var esriSatLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'© Esri, Maxar',maxZoom:19,minZoom:0,keepBuffer:4,updateWhenIdle:false});
 var currentLayer=null;
 function isInSwitzerland(lat,lng){return lat>=45.8 && lat<=47.8 && lng>=5.9 && lng<=10.5;}
 function updateBaseLayer(){
-  var zoom=map.getZoom();
-  var center=map.getCenter();
-  var inCH=isInSwitzerland(center.lat,center.lng);
-  var targetLayer;
+  var zoom = map.getZoom();
+  var center = map.getCenter();
+  var inCH = isInSwitzerland(center.lat, center.lng);
   
-  if(satelliteEnabled){
-    targetLayer = (inCH && zoom>=14) ? swisstopoSatLayer : esriSatLayer;
+  // On utilise Swisstopo SEULEMENT si on est en Suisse ET zoomé >= 14
+  // Sinon on utilise OSM (ou Esri si satellite)
+  var targetLayer;
+  if (satelliteEnabled) {
+    targetLayer = (inCH && zoom >= 14) ? swisstopoSatLayer : esriSatLayer;
   } else {
-    targetLayer = (inCH && zoom>=14) ? swisstopoLayer : osmLayer;
+    targetLayer = (inCH && zoom >= 14) ? swisstopoLayer : osmLayer;
   }
   
-  if(currentLayer!==targetLayer){
-    if(currentLayer){
+  if (currentLayer !== targetLayer) {
+    // On retire l'ancienne couche
+    if (currentLayer) {
       map.removeLayer(currentLayer);
     }
-    currentLayer=targetLayer;
+    currentLayer = targetLayer;
     currentLayer.addTo(map);
-    // On force un rafraîchissement pour éviter les tuiles grises
-    setTimeout(function(){
-      if(currentLayer) currentLayer.redraw();
-      if(map) map.invalidateSize();
-    }, 200);
+    
+    // On force le rafraîchissement
+    setTimeout(function() {
+      if (currentLayer) currentLayer.redraw();
+      map.invalidateSize();
+    }, 150);
   }
 }
 window._refreshMapLayers = updateBaseLayer;
