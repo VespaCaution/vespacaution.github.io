@@ -133,7 +133,7 @@
         
         @media (prefers-color-scheme: dark) {
             button, .btn-gold, .btn-red, .btn-sm, .lang-select, .custom-alert-button, button[onclick], input[type="submit"] {
-                border: 1px solid #ffffff !important;
+                border: 0.5px solid #ffffff !important;
             }
             div[style*="background: white"], div[style*="background: #fff"], div[style*="background: #fdf8e8"], div[style*="background: #fcf8f0"], div[style*="background: #faf4ea"], div[style*="background: #f9f4e8"], div[style*="background: #fefaf2"] { background-color: var(--card) !important; border-color: var(--border) !important; color: var(--text) !important; }
             div[style*="background: #fff3cd"], div[style*="background: #fef9e7"] { background-color: #3d3326 !important; color: #ffd54f !important; border: 1px solid var(--gold) !important; }
@@ -666,18 +666,24 @@ function updateBaseLayer(){
   var center=map.getCenter();
   var inCH=isInSwitzerland(center.lat,center.lng);
   var targetLayer;
+  
   if(satelliteEnabled){
     targetLayer = (inCH && zoom>=14) ? swisstopoSatLayer : esriSatLayer;
   } else {
     targetLayer = (inCH && zoom>=14) ? swisstopoLayer : osmLayer;
   }
+  
   if(currentLayer!==targetLayer){
     if(currentLayer){
       map.removeLayer(currentLayer);
     }
     currentLayer=targetLayer;
     currentLayer.addTo(map);
-    setTimeout(function(){if(currentLayer)currentLayer.redraw();},50);
+    // On force un rafraîchissement pour éviter les tuiles grises
+    setTimeout(function(){
+      if(currentLayer) currentLayer.redraw();
+      if(map) map.invalidateSize();
+    }, 200);
   }
 }
 window._refreshMapLayers = updateBaseLayer;
