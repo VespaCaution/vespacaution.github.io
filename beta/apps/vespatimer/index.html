@@ -352,31 +352,42 @@ function getNestCoords(h){return getNestCoordsForHornet(h,surveyLocation);}
 
 function createOval(center,dirDeg){var pts=[];var hw=100,hh=50;var dirRad=(dirDeg*Math.PI)/180;var perpRad=dirRad+Math.PI/2;for(var i=0;i<64;i++){var angle=(i/64)*2*Math.PI;var rx=hh*Math.cos(angle);var ry=hw*Math.sin(angle);pts.push(L.latLng(center.lat+(rx/111320)*Math.cos(dirRad)-(ry/111320)*Math.cos(perpRad),center.lng+(rx/(111320*Math.cos(center.lat*Math.PI/180)))*Math.sin(dirRad)-(ry/(111320*Math.cos(center.lat*Math.PI/180)))*Math.sin(perpRad)));}return pts;}
 
-function createFan(center, dirDeg, distance) {
+function createFan(potCenter, dirDeg, distance) {
   var pts = [];
-  var halfAngle = 30 * Math.PI / 180;
   var dirRad = (dirDeg * Math.PI) / 180;
-  var length = Math.max(distance * 1.2, 80); 
-  var apex = { lat: center.lat, lng: center.lng };
+
+  // Same radial thickness as oval (hh = 50 -> ±50m around estimated nest)
+  var innerRadius = Math.max(distance - 50, 5);
+  var outerRadius = distance + 50;
+
+  // Same lateral width as oval (hw = 100 -> 200m arc width at estimated nest)
+  var effectiveDist = Math.max(distance, 60);
+  var halfAngle = Math.min(100 / effectiveDist, Math.PI / 2);
+
+  var cosLat = Math.cos(potCenter.lat * Math.PI / 180);
   var steps = 24;
+
+  // Outer arc (clockwise)
   for (var i = 0; i <= steps; i++) {
     var a = dirRad - halfAngle + (2 * halfAngle) * (i / steps);
     pts.push(L.latLng(
-      apex.lat + (length / 111320) * Math.cos(a),
-      apex.lng + (length / (111320 * Math.cos(apex.lat * Math.PI / 180))) * Math.sin(a)
+      potCenter.lat + (outerRadius / 111320) * Math.cos(a),
+      potCenter.lng + (outerRadius / (111320 * cosLat)) * Math.sin(a)
     ));
   }
-  var innerRadius = length * 0.2;
-  var innerSteps = 12;
-  for (var i = innerSteps; i >= 0; i--) {
-    var a = dirRad - halfAngle + (2 * halfAngle) * (i / innerSteps);
+
+  // Inner arc (counter-clockwise)
+  for (var j = steps; j >= 0; j--) {
+    var a2 = dirRad - halfAngle + (2 * halfAngle) * (j / steps);
     pts.push(L.latLng(
-      apex.lat + (innerRadius / 111320) * Math.cos(a),
-      apex.lng + (innerRadius / (111320 * Math.cos(apex.lat * Math.PI / 180))) * Math.sin(a)
+      potCenter.lat + (innerRadius / 111320) * Math.cos(a2),
+      potCenter.lng + (innerRadius / (111320 * cosLat)) * Math.sin(a2)
     ));
   }
+
   return pts;
 }
+    
 
 function saveAll(){
   try {
@@ -648,74 +659,98 @@ function getGPS(){if(!navigator.geolocation){showAlert(t('gps_error'),'⚠️');
 function manualCoords(){document.getElementById('coordLatInput').value=surveyLocation.lat.toFixed(5);document.getElementById('coordLngInput').value=surveyLocation.lng.toFixed(5);openModal('coordModal');}
 function saveManualCoords(){var lat=parseFloat(document.getElementById('coordLatInput').value);var lng=parseFloat(document.getElementById('coordLngInput').value);if(isNaN(lat)||isNaN(lng)||lat<-90||lat>90||lng<-180||lng>180){showAlert(t('invalid_coords'),'❌');return;}surveyLocation.lat=lat;surveyLocation.lng=lng;document.getElementById('locationInput').value=lat.toFixed(5)+', '+lng.toFixed(5);document.getElementById('locationDisplay').textContent=lat.toFixed(5)+', '+lng.toFixed(5);closeModal('coordModal');updatePotMarker();if(map)map.setView([surveyLocation.lat,surveyLocation.lng],16);renderAll();saveAll();showToast('✅ '+t('save_btn'));}
 
-function initMap(){
-  var el=document.getElementById('map');
-  if(!el){setTimeout(initMap,500);return;}
-  if(!window.L){console.error('Leaflet not loaded');return;}
-  if(map){map.invalidateSize();return;}
-  try{
-    map=L.map('map',{zoomControl:true}).setView([surveyLocation.lat,surveyLocation.lng],16);
-var osmLayer=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19,minZoom:0,keepBuffer:4,updateWhenIdle:false});
-var swisstopoLayer = L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', {attribution:'© swisstopo', maxZoom:19, minZoom:14, maxNativeZoom:19, keepBuffer:4, updateWhenIdle:false});
-var swisstopoSatLayer = L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg', {attribution:'© swisstopo', maxZoom:19, minZoom:14, maxNativeZoom:19, keepBuffer:4, updateWhenIdle:false});
-var esriSatLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'© Esri, Maxar',maxZoom:19,minZoom:0,keepBuffer:4,updateWhenIdle:false});
-var currentLayer=null;
-function isInSwitzerland(lat,lng){return lat>=45.8 && lat<=47.8 && lng>=5.9 && lng<=10.5;}
-function updateBaseLayer(){
-  var zoom = map.getZoom();
-  var center = map.getCenter();
-  var inCH = isInSwitzerland(center.lat, center.lng);
-  
-  // On utilise Swisstopo SEULEMENT si on est en Suisse ET zoomé >= 14
-  // Sinon on utilise OSM (ou Esri si satellite)
-  var targetLayer;
-  if (satelliteEnabled) {
-    targetLayer = (inCH && zoom >= 14) ? swisstopoSatLayer : esriSatLayer;
-  } else {
-    targetLayer = (inCH && zoom >= 14) ? swisstopoLayer : osmLayer;
-  }
-  
-  if (currentLayer !== targetLayer) {
-    // On retire l'ancienne couche
-    if (currentLayer) {
-      map.removeLayer(currentLayer);
+function initMap() {
+  var el = document.getElementById('map');
+  if (!el) { setTimeout(initMap, 500); return; }
+  if (!window.L) { console.error('Leaflet not loaded'); return; }
+  if (map) { map.invalidateSize(); return; }
+  try {
+    map = L.map('map', { zoomControl: true, minZoom: 0, maxZoom: 22 }).setView([surveyLocation.lat, surveyLocation.lng], 16);
+    var swissBounds = L.latLngBounds([45.8179, 5.9559], [47.8084, 10.4921]);
+
+    // Global Base Layers (always underneath so border areas & zoom 0-7 never show blank grey tiles)
+    var osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap',
+      minZoom: 0,
+      maxZoom: 22,
+      maxNativeZoom: 19,
+      keepBuffer: 4
+    });
+    var esriSatLayer = L.tileLayer('https://arcgisonline.com{z}/{y}/{x}', {
+      attribution: '© Esri, Maxar',
+      minZoom: 0,
+      maxZoom: 22,
+      maxNativeZoom: 19,
+      keepBuffer: 4
+    });
+
+    // Swisstopo Overlay Layers (native zoom 7-18 for map, 7-20 for satellite, smoothly scaled to 22)
+    var swisstopoLayer = L.tileLayer('https://admin.ch{z}/{x}/{y}.jpeg', {
+      attribution: '© swisstopo',
+      minZoom: 7,
+      maxZoom: 22,
+      maxNativeZoom: 18,
+      bounds: swissBounds,
+      keepBuffer: 4
+    });
+    var swisstopoSatLayer = L.tileLayer('https://admin.ch{z}/{x}/{y}.jpeg', {
+      attribution: '© swisstopo',
+      minZoom: 7,
+      maxZoom: 22,
+      maxNativeZoom: 20,
+      bounds: swissBounds,
+      keepBuffer: 4
+    });
+
+    var activeBase = null;
+    var activeSwiss = null;
+
+    function updateBaseLayer() {
+      var zoom = map.getZoom();
+      var targetBase = satelliteEnabled ? esriSatLayer : osmLayer;
+      var targetSwiss = (zoom >= 7) ? (satelliteEnabled ? swisstopoSatLayer : swisstopoLayer) : null;
+
+      if (activeBase !== targetBase) {
+        if (activeBase && map.hasLayer(activeBase)) map.removeLayer(activeBase);
+        activeBase = targetBase;
+        activeBase.addTo(map);
+      }
+
+      if (activeSwiss !== targetSwiss) {
+        if (activeSwiss && map.hasLayer(activeSwiss)) map.removeLayer(activeSwiss);
+        activeSwiss = targetSwiss;
+        if (activeSwiss) activeSwiss.addTo(map);
+      }
     }
-    currentLayer = targetLayer;
-    currentLayer.addTo(map);
+
+    window._refreshMapLayers = updateBaseLayer;
+    updateBaseLayer();
+    map.on('zoomend', updateBaseLayer);
+    updatePotMarker();
+    setTimeout(function() { if (map) map.invalidateSize(); }, 400);
+
+    var pressTimer = null;
+    var startX = 0;
+    var startY = 0;
+    var moved = false;
+    function clearPress() { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } }
+    function getLatLng(clientX, clientY) { var rect = map.getContainer().getBoundingClientRect(); var point = L.point(clientX - rect.left, clientY - rect.top); return map.containerPointToLatLng(point); }
+    function startPress(e) { var clientX = 0, clientY = 0; if (e.touches && e.touches[0]) { clientX = e.touches[0].clientX; clientY = e.touches[0].clientY; } else if (e.clientX !== undefined) { clientX = e.clientX; clientY = e.clientY; } else { return; } startX = clientX; startY = clientY; moved = false; clearPress(); pressTimer = setTimeout(function() { if (moved) return; var latlng = getLatLng(clientX, clientY); if (!latlng) return; surveyLocation.lat = latlng.lat; surveyLocation.lng = latlng.lng; document.getElementById('locationInput').value = surveyLocation.lat.toFixed(5) + ', ' + surveyLocation.lng.toFixed(5); document.getElementById('locationDisplay').textContent = surveyLocation.lat.toFixed(5) + ', ' + surveyLocation.lng.toFixed(5); updatePotMarker(); drawAnalysis(); saveAll(); showToast(t('pot_moved')); pressTimer = null; }, 800); }
+    function movePress(e) { if (!pressTimer) return; var clientX = 0, clientY = 0; if (e.touches && e.touches[0]) { clientX = e.touches[0].clientX; clientY = e.touches[0].clientY; } else if (e.clientX !== undefined) { clientX = e.clientX; clientY = e.clientY; } if (Math.abs(clientX - startX) > 10 || Math.abs(clientY - startY) > 10) { moved = true; clearPress(); } }
+    function endPress() { clearPress(); }
+    var mapContainer = map.getContainer();
+    mapContainer.addEventListener('touchstart', startPress, { passive: true });
+    mapContainer.addEventListener('touchmove', movePress, { passive: true });
+    mapContainer.addEventListener('touchend', endPress);
+    mapContainer.addEventListener('touchcancel', endPress);
+    mapContainer.addEventListener('mousedown', startPress);
+    mapContainer.addEventListener('mousemove', movePress);
+    mapContainer.addEventListener('mouseup', endPress);
+    mapContainer.addEventListener('mouseleave', endPress);
+  } catch (e) { console.error('Map init failed:', e); }
+}
     
-    // On force le rafraîchissement
-    setTimeout(function() {
-      if (currentLayer) currentLayer.redraw();
-      map.invalidateSize();
-    }, 150);
-  }
-}
-window._refreshMapLayers = updateBaseLayer;
-updateBaseLayer()
-    map.on('zoomend',updateBaseLayer);
-map.on('moveend',updateBaseLayer);
-      updatePotMarker();
-    setTimeout(function(){if(map)map.invalidateSize();},400);
-    var pressTimer=null;
-    var startX=0;
-    var startY=0;
-    var moved=false;
-    function clearPress(){if(pressTimer){clearTimeout(pressTimer);pressTimer=null;}}
-    function getLatLng(clientX,clientY){var rect=map.getContainer().getBoundingClientRect();var point=L.point(clientX-rect.left,clientY-rect.top);return map.containerPointToLatLng(point);}
-    function startPress(e){var clientX=0,clientY=0;if(e.touches&&e.touches[0]){clientX=e.touches[0].clientX;clientY=e.touches[0].clientY;}else if(e.clientX!==undefined){clientX=e.clientX;clientY=e.clientY;}else{return;}startX=clientX;startY=clientY;moved=false;clearPress();pressTimer=setTimeout(function(){if(moved)return;var latlng=getLatLng(clientX,clientY);if(!latlng)return;surveyLocation.lat=latlng.lat;surveyLocation.lng=latlng.lng;document.getElementById('locationInput').value=surveyLocation.lat.toFixed(5)+', '+surveyLocation.lng.toFixed(5);document.getElementById('locationDisplay').textContent=surveyLocation.lat.toFixed(5)+', '+surveyLocation.lng.toFixed(5);updatePotMarker();drawAnalysis();saveAll();showToast(t('pot_moved'));pressTimer=null;},800);}
-    function movePress(e){if(!pressTimer)return;var clientX=0,clientY=0;if(e.touches&&e.touches[0]){clientX=e.touches[0].clientX;clientY=e.touches[0].clientY;}else if(e.clientX!==undefined){clientX=e.clientX;clientY=e.clientY;}if(Math.abs(clientX-startX)>10||Math.abs(clientY-startY)>10){moved=true;clearPress();}}
-    function endPress(){clearPress();}
-    var mapContainer=map.getContainer();
-    mapContainer.addEventListener('touchstart',startPress,{passive:true});
-    mapContainer.addEventListener('touchmove',movePress,{passive:true});
-    mapContainer.addEventListener('touchend',endPress);
-    mapContainer.addEventListener('touchcancel',endPress);
-    mapContainer.addEventListener('mousedown',startPress);
-    mapContainer.addEventListener('mousemove',movePress);
-    mapContainer.addEventListener('mouseup',endPress);
-    mapContainer.addEventListener('mouseleave',endPress);
-  }catch(e){console.error('Map init failed:',e);}
-}
+    
 
 function updatePotMarker(){
   if(!map)return;
@@ -742,9 +777,9 @@ function drawAnalysis(histData){
     var pot=L.latLng(surveyLocation.lat,surveyLocation.lng);
     var nestPt=L.latLng(nd.lat,nd.lng);
     mapLines.push(L.polyline([pot,nestPt],{color:c,weight:3,dashArray:'5,5'}).addTo(map));
-    var shape = nestShape === 'fan' ? createFan(nestPt, nd.direction, nd.distance) : createOval(nestPt, nd.direction);
-mapLines.push(L.polygon(shape, {color:c, fillOpacity: nestShape==='fan'?0.2:0.15, weight:1.5, dashArray:'4,4'}).addTo(map));
-      var m=L.circleMarker(nestPt,{radius:7,color:c,fillOpacity:0.7}).addTo(map);
+    var shape = nestShape === 'fan' ? createFan(pot, nd.direction, nd.distance) : createOval(nestPt, nd.direction);
+    mapLines.push(L.polygon(shape, {color:c, fillOpacity: nestShape==='fan'?0.2:0.15, weight:1.5, dashArray:'4,4'}).addTo(map));
+    var m=L.circleMarker(nestPt,{radius:7,color:c,fillOpacity:0.7}).addTo(map);
     m.bindPopup('<b>'+h.name+'</b><br>~'+nd.distance.toFixed(0)+'m<br>🧭 '+h.direction+'°<br>⬭ '+t('oval_tooltip'));
     mapLines.push(m);
     preds.push({name:h.name,dist:nd.distance});
@@ -775,7 +810,8 @@ mapLines.push(L.polygon(shape, {color:c, fillOpacity: nestShape==='fan'?0.2:0.15
               var dr=(hh.direction*Math.PI)/180;
               var nh=L.latLng(e.location.lat+(dm/111320)*Math.cos(dr),e.location.lng+(dm/(111320*Math.cos(e.location.lat*Math.PI/180)))*Math.sin(dr));
               mapLines.push(L.polyline([hp,nh],{color:c2,weight:2,dashArray:'3,7',opacity:0.6}).addTo(map));
-              mapLines.push(L.polygon(createOval(nh,hh.direction),{color:c2,fillOpacity:0.08,weight:1,dashArray:'3,5',opacity:0.5}).addTo(map));
+              var histShape = nestShape === 'fan' ? createFan(hp, hh.direction, dm) : createOval(nh, hh.direction);
+              mapLines.push(L.polygon(histShape,{color:c2,fillOpacity:0.08,weight:1,dashArray:'3,5',opacity:0.5}).addTo(map));
               var hm=L.circleMarker(nh,{radius:4,color:c2,fillOpacity:0.5,weight:1}).addTo(map);
               hm.bindPopup('<b>Hist: '+hh.name+'</b><br>📅 '+new Date(e.date).toLocaleDateString());
               mapLines.push(hm);
@@ -787,6 +823,7 @@ mapLines.push(L.polygon(shape, {color:c, fillOpacity: nestShape==='fan'?0.2:0.15
   }
   document.getElementById('predictionPanel').innerHTML=preds.length?'🔍 '+preds.map(function(p){return p.name+' → ~'+p.dist.toFixed(0)+'m'}).join(' · '):'⚠️ '+t('no_flights');
 }
+    
 
 function showHistory(){var hist=getHist();var histDays=currentUser?180:HISTORY_DAYS;var cutoff=Date.now()-histDays*24*60*60*1000;var recent=hist.filter(function(e){return new Date(e.date)>new Date(cutoff);});drawAnalysis(recent);var panel=document.getElementById('historyPanel');panel.style.display='block';panel.innerHTML='<div style="font-size:0.8rem;color:#c47b6b;margin-bottom:8px;">'+(currentUser?'♾️ '+t('account_hist_unlim'):t('history_limit'))+' ('+recent.length+'/'+(currentUser?'∞':MAX_HISTORY)+')</div>';if(recent.length){var html='';var startIdx=hist.length-recent.length;for(var i=recent.length-1;i>=0;i--){var e=recent[i];var actualIndex=startIdx+i;html+='<div class="history-item"><strong>📅 '+new Date(e.date).toLocaleDateString()+'</strong><br>🐝 '+(e.hornets?e.hornets.length:0)+' frelons | '+(e.hornets?e.hornets.map(function(h){return h.name}).join(', '):'?')+'<br>📍 '+(e.location&&e.location.name?e.location.name:'?')+'<div class="history-actions"><button class="btn-gold btn-sm" onclick="resumeHistEntryByIndex('+actualIndex+')">🔄 '+t('hist_resume')+'</button><button class="btn-red btn-sm" onclick="deleteHistEntry('+actualIndex+')">🗑️ '+t('hist_delete')+'</button></div></div>';}panel.innerHTML+=html;}else{panel.innerHTML+='<div class="history-item">📭 '+t('history_empty')+'</div>';}}
 
@@ -869,6 +906,7 @@ function captureMapCanvas(callback) {
             ctx.stroke(); 
             ctx.setLineDash([]); 
         }
+        var potLatLng = L.latLng(surveyLocation.lat, surveyLocation.lng);
         for (var j = 0; j < hornets.length; j++) { 
             var hj = hornets[j]; 
             if (!hj.flights.length) continue; 
@@ -876,7 +914,9 @@ function captureMapCanvas(callback) {
             if (isDark && (cj === '#1a1a1a' || cj === '#000000')) { cj = '#ffffff'; }
             var ndj = getNestCoordsForHornet(hj, surveyLocation); 
             if (!ndj) continue; 
-            var ovalPts = createOval(L.latLng(ndj.lat, ndj.lng), ndj.direction); 
+            var ovalPts = nestShape === 'fan'
+              ? createFan(potLatLng, ndj.direction, ndj.distance)
+              : createOval(L.latLng(ndj.lat, ndj.lng), ndj.direction); 
             ctx.beginPath(); 
             for (var k = 0; k < ovalPts.length; k++) { 
                 var p = map.latLngToContainerPoint(ovalPts[k]); 
@@ -925,6 +965,7 @@ function captureMapCanvas(callback) {
         callback(tileCanvas);
     });
 }
+    
 
 function exportJSON() { closeModal('exportModal'); var data = { version: '2.0', hornets: hornets, surveyLocation: surveyLocation, inspectorName: inspectorName, notes: notes, personalInfo: personalInfo }; var blob = new Blob([JSON.stringify(data)], { type: 'application/json' }); var filename = 'vespatimer_' + new Date().toISOString().slice(0, 10) + '.json'; showExportReadyModal(blob, filename, 'application/json'); }
 function exportHistory() { closeModal('exportModal'); var hist = getHist(); var blob = new Blob([JSON.stringify(hist, null, 2)], { type: 'application/json' }); var filename = 'vespatimer_history_' + new Date().toISOString().slice(0, 10) + '.json'; showExportReadyModal(blob, filename, 'application/json'); }
