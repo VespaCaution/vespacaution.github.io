@@ -356,25 +356,34 @@ function createFan(center, dirDeg, distance) {
   var pts = [];
   var outerR = 100;
   var innerR = 55;
-  var halfAngle = 30 * Math.PI / 180;
+  // Shift so the band's mid-radius sits on the dot
+  var midR = (outerR + innerR) / 2;   // 77.5
+  var shift = midR / 111320;          // how far to pull back
   var dirRad = (dirDeg * Math.PI) / 180;
+  // Pull the center backward along the direction so the band is centered on the dot
+  var cx = center.lat - shift * Math.cos(dirRad);
+  var cy = center.lng - shift * Math.sin(dirRad) / Math.cos(center.lat * Math.PI / 180);
+  var c = { lat: cx, lng: cy };
+
+  var halfAngle = 30 * Math.PI / 180;
   var steps = 32;
+
   for (var i = 0; i <= steps; i++) {
     var a = dirRad - halfAngle + (2 * halfAngle) * (i / steps);
     pts.push(L.latLng(
-      center.lat + (outerR / 111320) * Math.cos(a),
-      center.lng + (outerR / (111320 * Math.cos(center.lat * Math.PI / 180))) * Math.sin(a)
+      c.lat + (outerR / 111320) * Math.cos(a),
+      c.lng + (outerR / (111320 * Math.cos(c.lat * Math.PI / 180))) * Math.sin(a)
     ));
   }
   for (var j = steps; j >= 0; j--) {
     var a2 = dirRad - halfAngle + (2 * halfAngle) * (j / steps);
     pts.push(L.latLng(
-      center.lat + (innerR / 111320) * Math.cos(a2),
-      center.lng + (innerR / (111320 * Math.cos(center.lat * Math.PI / 180))) * Math.sin(a2)
+      c.lat + (innerR / 111320) * Math.cos(a2),
+      c.lng + (innerR / (111320 * Math.cos(c.lat * Math.PI / 180))) * Math.sin(a2)
     ));
   }
   return pts;
-        }
+      }
 
 function saveAll(){
   try {
