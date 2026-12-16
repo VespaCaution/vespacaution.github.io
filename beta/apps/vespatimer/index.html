@@ -354,13 +354,13 @@ function createOval(center,dirDeg){var pts=[];var hw=100,hh=50;var dirRad=(dirDe
 
 function createFan(center, dirDeg, distance) {
   var pts = [];
-  // Taille proportionnelle à la distance, mais bornée pour rester lisible
-  var outerR = Math.max(Math.min(distance * 0.25, 400), 80);
-  var innerR = outerR * 0.55;
-  var halfAngle = 30 * Math.PI / 180; // 60° d'ouverture
+  var outerR = 100;                       // même rayon global que l'ovale
+  var innerR = 55;                        // épaisseur de la bande (~45 m)
+  var halfAngle = 30 * Math.PI / 180;     // ouverture de 60° (comme sur ta capture)
   var dirRad = (dirDeg * Math.PI) / 180;
   var steps = 32;
-  
+
+  // Arc extérieur
   for (var i = 0; i <= steps; i++) {
     var a = dirRad - halfAngle + (2 * halfAngle) * (i / steps);
     pts.push(L.latLng(
@@ -368,6 +368,8 @@ function createFan(center, dirDeg, distance) {
       center.lng + (outerR / (111320 * Math.cos(center.lat * Math.PI / 180))) * Math.sin(a)
     ));
   }
+
+  // Arc intérieur (retour) → forme de bande courbe en "U"
   for (var j = steps; j >= 0; j--) {
     var a2 = dirRad - halfAngle + (2 * halfAngle) * (j / steps);
     pts.push(L.latLng(
@@ -375,6 +377,7 @@ function createFan(center, dirDeg, distance) {
       center.lng + (innerR / (111320 * Math.cos(center.lat * Math.PI / 180))) * Math.sin(a2)
     ));
   }
+
   return pts;
 }
 
@@ -804,7 +807,6 @@ function updatePotMarker(){
   var beeIcon=L.divIcon({html:'<div style="font-size:30px;line-height:1;text-align:center;width:30px;height:30px;display:flex;align-items:center;justify-content:center;">🍯</div>',iconSize:[20,20],iconAnchor:[10,10],className:''});
   potMarker=L.marker([surveyLocation.lat,surveyLocation.lng],{draggable:false,icon:beeIcon}).addTo(map);
 }
-
 function drawAnalysis(histData){
   if(!map)return;
   for(var i=0;i<mapLines.length;i++){if(map.hasLayer(mapLines[i]))map.removeLayer(mapLines[i]);}
@@ -817,19 +819,19 @@ function drawAnalysis(histData){
     var h=hornets[idx];
     if(!h.flights.length)continue;
     var c=h.color||COLORS[idx%COLORS.length];
-    if (isDark && (c === '#1a1a1a' || c === '#000000')) {
-        c = '#ffffff';
-    }
+    if (isDark && (c === '#1a1a1a' || c === '#000000')) c = '#ffffff';
+
     var nd=getNestCoordsForHornet(h,surveyLocation);
     if(!nd)continue;
+
     var pot=L.latLng(surveyLocation.lat,surveyLocation.lng);
     var nestPt=L.latLng(nd.lat,nd.lng);
     bounds.extend(nestPt);
 
-    // Ligne pot -> nid
+    // Ligne pot → nid
     mapLines.push(L.polyline([pot,nestPt],{color:c,weight:3,dashArray:'5,5'}).addTo(map));
 
-    // Forme (Ovale ou Fan) centrée sur le nid
+    // Forme centrée sur le nid (Ovale ou Fan)
     var shape = nestShape === 'fan'
       ? createFan(nestPt, nd.direction, nd.distance)
       : createOval(nestPt, nd.direction);
@@ -891,7 +893,7 @@ function drawAnalysis(histData){
     }
   }
 
-  // Zoom automatique pour inclure pot + tous les nids
+  // Zoom automatique pour inclure le pot + tous les nids
   if(preds.length && bounds.isValid()){
     try {
       map.fitBounds(bounds, { padding: [50, 50], maxZoom: 17 });
@@ -902,8 +904,7 @@ function drawAnalysis(histData){
   document.getElementById('predictionPanel').innerHTML = preds.length
     ? '🔍 ' + preds.map(function(p){return p.name+' → ~'+p.dist.toFixed(0)+'m'}).join(' · ')
     : '⚠️ ' + t('no_flights');
-}
-    
+    }
 
 function showHistory(){var hist=getHist();var histDays=currentUser?180:HISTORY_DAYS;var cutoff=Date.now()-histDays*24*60*60*1000;var recent=hist.filter(function(e){return new Date(e.date)>new Date(cutoff);});drawAnalysis(recent);var panel=document.getElementById('historyPanel');panel.style.display='block';panel.innerHTML='<div style="font-size:0.8rem;color:#c47b6b;margin-bottom:8px;">'+(currentUser?'♾️ '+t('account_hist_unlim'):t('history_limit'))+' ('+recent.length+'/'+(currentUser?'∞':MAX_HISTORY)+')</div>';if(recent.length){var html='';var startIdx=hist.length-recent.length;for(var i=recent.length-1;i>=0;i--){var e=recent[i];var actualIndex=startIdx+i;html+='<div class="history-item"><strong>📅 '+new Date(e.date).toLocaleDateString()+'</strong><br>🐝 '+(e.hornets?e.hornets.length:0)+' frelons | '+(e.hornets?e.hornets.map(function(h){return h.name}).join(', '):'?')+'<br>📍 '+(e.location&&e.location.name?e.location.name:'?')+'<div class="history-actions"><button class="btn-gold btn-sm" onclick="resumeHistEntryByIndex('+actualIndex+')">🔄 '+t('hist_resume')+'</button><button class="btn-red btn-sm" onclick="deleteHistEntry('+actualIndex+')">🗑️ '+t('hist_delete')+'</button></div></div>';}panel.innerHTML+=html;}else{panel.innerHTML+='<div class="history-item">📭 '+t('history_empty')+'</div>';}}
 
