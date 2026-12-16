@@ -133,7 +133,7 @@
         
         @media (prefers-color-scheme: dark) {
             button, .btn-gold, .btn-red, .btn-sm, .lang-select, .custom-alert-button, button[onclick], input[type="submit"] {
-                border: 0.01px solid #ffffff !important;
+                border: none;
             }
             div[style*="background: white"], div[style*="background: #fff"], div[style*="background: #fdf8e8"], div[style*="background: #fcf8f0"], div[style*="background: #faf4ea"], div[style*="background: #f9f4e8"], div[style*="background: #fefaf2"] { background-color: var(--card) !important; border-color: var(--border) !important; color: var(--text) !important; }
             div[style*="background: #fff3cd"], div[style*="background: #fef9e7"] { background-color: #3d3326 !important; color: #ffd54f !important; border: 1px solid var(--gold) !important; }
@@ -352,42 +352,26 @@ function getNestCoords(h){return getNestCoordsForHornet(h,surveyLocation);}
 
 function createOval(center,dirDeg){var pts=[];var hw=100,hh=50;var dirRad=(dirDeg*Math.PI)/180;var perpRad=dirRad+Math.PI/2;for(var i=0;i<64;i++){var angle=(i/64)*2*Math.PI;var rx=hh*Math.cos(angle);var ry=hw*Math.sin(angle);pts.push(L.latLng(center.lat+(rx/111320)*Math.cos(dirRad)-(ry/111320)*Math.cos(perpRad),center.lng+(rx/(111320*Math.cos(center.lat*Math.PI/180)))*Math.sin(dirRad)-(ry/(111320*Math.cos(center.lat*Math.PI/180)))*Math.sin(perpRad)));}return pts;}
 
-function createFan(potCenter, dirDeg, distance) {
+function createFan(center, dirDeg, distance) {
   var pts = [];
+  var radius = 100; // taille comme l'ovale
+  var halfAngle = 60 * Math.PI / 180; // 120° au total (un tiers de cercle)
   var dirRad = (dirDeg * Math.PI) / 180;
-
-  // Same radial thickness as oval (hh = 50 -> ±50m around estimated nest)
-  var innerRadius = Math.max(distance - 50, 5);
-  var outerRadius = distance + 50;
-
-  // Same lateral width as oval (hw = 100 -> 200m arc width at estimated nest)
-  var effectiveDist = Math.max(distance, 60);
-  var halfAngle = Math.min(100 / effectiveDist, Math.PI / 2);
-
-  var cosLat = Math.cos(potCenter.lat * Math.PI / 180);
-  var steps = 24;
-
-  // Outer arc (clockwise)
+  var steps = 32;
+  
+  // Arc de cercle
   for (var i = 0; i <= steps; i++) {
     var a = dirRad - halfAngle + (2 * halfAngle) * (i / steps);
     pts.push(L.latLng(
-      potCenter.lat + (outerRadius / 111320) * Math.cos(a),
-      potCenter.lng + (outerRadius / (111320 * cosLat)) * Math.sin(a)
+      center.lat + (radius / 111320) * Math.cos(a),
+      center.lng + (radius / (111320 * Math.cos(center.lat * Math.PI / 180))) * Math.sin(a)
     ));
   }
-
-  // Inner arc (counter-clockwise)
-  for (var j = steps; j >= 0; j--) {
-    var a2 = dirRad - halfAngle + (2 * halfAngle) * (j / steps);
-    pts.push(L.latLng(
-      potCenter.lat + (innerRadius / 111320) * Math.cos(a2),
-      potCenter.lng + (innerRadius / (111320 * cosLat)) * Math.sin(a2)
-    ));
-  }
-
+  
+  // Retour au centre pour fermer la forme
+  pts.push(L.latLng(center.lat, center.lng));
   return pts;
 }
-    
 
 function saveAll(){
   try {
