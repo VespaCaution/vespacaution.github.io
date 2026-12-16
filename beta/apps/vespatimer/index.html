@@ -353,23 +353,35 @@ function getNestCoords(h){return getNestCoordsForHornet(h,surveyLocation);}
 function createOval(center,dirDeg){var pts=[];var hw=100,hh=50;var dirRad=(dirDeg*Math.PI)/180;var perpRad=dirRad+Math.PI/2;for(var i=0;i<64;i++){var angle=(i/64)*2*Math.PI;var rx=hh*Math.cos(angle);var ry=hw*Math.sin(angle);pts.push(L.latLng(center.lat+(rx/111320)*Math.cos(dirRad)-(ry/111320)*Math.cos(perpRad),center.lng+(rx/(111320*Math.cos(center.lat*Math.PI/180)))*Math.sin(dirRad)-(ry/(111320*Math.cos(center.lat*Math.PI/180)))*Math.sin(perpRad)));}return pts;}
 
 function createFan(center, dirDeg, distance) {
+function createFan(center, dirDeg, distance) {
   var pts = [];
-  var radius = 100; // taille comme l'ovale
-  var halfAngle = 60 * Math.PI / 180; // 120° au total (un tiers de cercle)
+  // Rayon externe (bord extérieur de la bande)
+  var outerR = 100;          // même taille globale que l'ovale (~100 m)
+  // Rayon interne (creux du sourire)
+  var innerR = Math.max(outerR * 0.55, 30); // ~55 m pour une bande de ~45 m d'épaisseur
+  // Ouverture angulaire du fan (largeur de l'éventail)
+  var halfAngle = 30 * Math.PI / 180; // 60° au total
   var dirRad = (dirDeg * Math.PI) / 180;
   var steps = 32;
-  
-  // Arc de cercle
+
+  // 1) Arc extérieur (du côté gauche au côté droit)
   for (var i = 0; i <= steps; i++) {
     var a = dirRad - halfAngle + (2 * halfAngle) * (i / steps);
     pts.push(L.latLng(
-      center.lat + (radius / 111320) * Math.cos(a),
-      center.lng + (radius / (111320 * Math.cos(center.lat * Math.PI / 180))) * Math.sin(a)
+      center.lat + (outerR / 111320) * Math.cos(a),
+      center.lng + (outerR / (111320 * Math.cos(center.lat * Math.PI / 180))) * Math.sin(a)
     ));
   }
-  
-  // Retour au centre pour fermer la forme
-  pts.push(L.latLng(center.lat, center.lng));
+
+  // 2) Arc intérieur (retour, du côté droit au côté gauche) -> donne l'effet "bande / sourire"
+  for (var j = steps; j >= 0; j--) {
+    var a2 = dirRad - halfAngle + (2 * halfAngle) * (j / steps);
+    pts.push(L.latLng(
+      center.lat + (innerR / 111320) * Math.cos(a2),
+      center.lng + (innerR / (111320 * Math.cos(center.lat * Math.PI / 180))) * Math.sin(a2)
+    ));
+  }
+
   return pts;
 }
 
