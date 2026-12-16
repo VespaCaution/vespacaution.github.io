@@ -353,7 +353,6 @@ function getNestCoords(h){return getNestCoordsForHornet(h,surveyLocation);}
 function createOval(center,dirDeg){var pts=[];var hw=100,hh=50;var dirRad=(dirDeg*Math.PI)/180;var perpRad=dirRad+Math.PI/2;for(var i=0;i<64;i++){var angle=(i/64)*2*Math.PI;var rx=hh*Math.cos(angle);var ry=hw*Math.sin(angle);pts.push(L.latLng(center.lat+(rx/111320)*Math.cos(dirRad)-(ry/111320)*Math.cos(perpRad),center.lng+(rx/(111320*Math.cos(center.lat*Math.PI/180)))*Math.sin(dirRad)-(ry/(111320*Math.cos(center.lat*Math.PI/180)))*Math.sin(perpRad)));}return pts;}
 
 function createFan(center, dirDeg, distance) {
-function createFan(center, dirDeg, distance) {
   var pts = [];
   // Rayon externe (bord extérieur de la bande)
   var outerR = 100;          // même taille globale que l'ovale (~100 m)
