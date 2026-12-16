@@ -354,20 +354,22 @@ function createOval(center,dirDeg){var pts=[];var hw=100,hh=50;var dirRad=(dirDe
 
 function createFan(center, dirDeg, distance) {
   var pts = [];
-  var outerR = 100;
-  var innerR = 55;
-  // Shift so the band's mid-radius sits on the dot
-  var midR = (outerR + innerR) / 2;   // 77.5
-  var shift = midR / 111320;          // how far to pull back
+  var outerR = 180;          // stretched further out (was 100)
+  var innerR = 95;           // inner radius also extended so the band stays balanced
+  var midR = (outerR + innerR) / 2; // ~137.5
+
+  // Pull center back so the band is centered on the dot
   var dirRad = (dirDeg * Math.PI) / 180;
-  // Pull the center backward along the direction so the band is centered on the dot
+  var shift = midR / 111320;
   var cx = center.lat - shift * Math.cos(dirRad);
-  var cy = center.lng - shift * Math.sin(dirRad) / Math.cos(center.lat * Math.PI / 180);
+  var cy = center.lng - (shift * Math.sin(dirRad)) / Math.cos(center.lat * Math.PI / 180);
   var c = { lat: cx, lng: cy };
 
-  var halfAngle = 30 * Math.PI / 180;
+  // Narrower angle makes the shape look longer and more elongated
+  var halfAngle = 25 * Math.PI / 180; // was 30°
   var steps = 32;
 
+  // Outer arc
   for (var i = 0; i <= steps; i++) {
     var a = dirRad - halfAngle + (2 * halfAngle) * (i / steps);
     pts.push(L.latLng(
@@ -375,6 +377,7 @@ function createFan(center, dirDeg, distance) {
       c.lng + (outerR / (111320 * Math.cos(c.lat * Math.PI / 180))) * Math.sin(a)
     ));
   }
+  // Inner arc
   for (var j = steps; j >= 0; j--) {
     var a2 = dirRad - halfAngle + (2 * halfAngle) * (j / steps);
     pts.push(L.latLng(
@@ -383,7 +386,7 @@ function createFan(center, dirDeg, distance) {
     ));
   }
   return pts;
-      }
+}
 
 function saveAll(){
   try {
