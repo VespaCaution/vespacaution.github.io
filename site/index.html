@@ -1582,6 +1582,7 @@ function installPWA(appUrl, manifestUrl) {
         }
     },
     'apiguide': {
+       <div class="hidden">
         title: 'ApiGuide',
         icon: '<img src="../apps/apiguide/icon.png" style="width:30px; height:30px; border-radius:5px; vertical-align:middle; margin-right:8px;">',
         shortDesc: {
@@ -1590,7 +1591,8 @@ function installPWA(appUrl, manifestUrl) {
             de: "Leitfaden für Jahreszeiten und Imkerei",
             it: "Guida alle stagioni e attività apistiche",
             rm: "Cudesch da las stagiuns e activitats da las avieuls"
-        },
+                </div>
+    },
         html: {
             en: function() { return `<div class="app-header"><h1><img src="../apps/apiguide/icon.png" style="width: 50px; height: 50px; border-radius: 10px; vertical-align: middle; margin-right: 10px; display: inline-block;"> ApiGuide</h1><p>${appsConfig['apiguide'].shortDesc.en}</p><div class="apiguide-warning">🚧 ApiGuide is available but still in development. ApiGuide is based on my experience and beekeeping books from SAR.</div></div>
             <div class="app-content-box">
