@@ -1524,11 +1524,14 @@ function initSupabase() {
           }).catch(function(e) { console.log('Background sync failed:', e); });
         }
       }).catch(function(e){ console.log('Session check failed:', e); });
-      sbClient.auth.onAuthStateChange(function(event, session) {
+      // Listen for recovery FIRST, before any other auth call
+sbClient.auth.onAuthStateChange(function(event, session) {
   if (event === 'PASSWORD_RECOVERY') {
-    // Store a flag so the UI knows a recovery session is active
-    window._passwordRecoverySession = session;
-    console.log('Password recovery session active');
+    window._passwordRecovery = true;
+    if (!window._passwordPromptShown) {
+      window._passwordPromptShown = true;
+      setTimeout(promptNewPassword, 300);
+    }
   }
 });
     }
@@ -1747,28 +1750,40 @@ function renderAccountState() {
 
 function checkIOSInstall(){}
 function checkPasswordReset() {
-    var hash = window.location.hash;
-    if (!hash || !hash.includes('type=recovery')) return;
+    var hash = window.location.hash || '';
+    var search = window.location.search || '';
+    var isRecovery = hash.indexOf('type=recovery') !== -1
+                  || search.indexOf('type=recovery') !== -1
+                  || hash.indexOf('access_token') !== -1 && hash.indexOf('recovery') !== -1;
 
-    // Wait for Supabase to process the recovery link and establish the session
+    if (!isRecovery) return;
+
+    // Give Supabase a moment to parse the URL and establish the recovery session
     var attempts = 0;
-    var maxAttempts = 20; // 20 * 500ms = 10 seconds max
+    var maxAttempts = 20;
 
     var checkSession = setInterval(function() {
         attempts++;
         sbClient.auth.getSession().then(function(res) {
-            if (res && res.data && res.data.session) {
-                // Session is ready! Clear interval and prompt for new password
+            var hasSession = res && res.data && res.data.session;
+            if (hasSession || window._passwordRecovery) {
                 clearInterval(checkSession);
-                promptNewPassword();
+                if (!window._passwordPromptShown) {
+                    window._passwordPromptShown = true;
+                    promptNewPassword();
+                }
             } else if (attempts >= maxAttempts) {
                 clearInterval(checkSession);
-                showAlert("Le lien de réinitialisation a expiré ou est invalide. Veuillez demander un nouveau lien.", "❌");
+                if (!window._passwordPromptShown) {
+                    showAlert("Le lien de réinitialisation a expiré ou est invalide. Veuillez demander un nouveau lien.", "❌");
+                }
             }
         }).catch(function() {
             if (attempts >= maxAttempts) {
                 clearInterval(checkSession);
-                showAlert("Erreur de connexion. Veuillez demander un nouveau lien.", "❌");
+                if (!window._passwordPromptShown) {
+                    showAlert("Erreur de connexion. Veuillez demander un nouveau lien.", "❌");
+                }
             }
         });
     }, 500);
@@ -1776,21 +1791,25 @@ function checkPasswordReset() {
 
 function promptNewPassword() {
     var newPassword = prompt("Entrez votre nouveau mot de passe (min. 6 caractères) :");
-    if (newPassword && newPassword.length >= 6) {
-        sbClient.auth.updateUser({ password: newPassword }).then(function(res) {
-            if (res.error) {
-                showAlert("Erreur : " + res.error.message, "❌");
-            } else {
-                showAlert("✅ Mot de passe mis à jour avec succès !", "🐝");
-                window.location.hash = '';
-                window.location.reload();
-            }
-        });
-    } else if (newPassword) {
+    if (!newPassword) return;
+    if (newPassword.length < 6) {
         showAlert("Le mot de passe doit contenir au moins 6 caractères.", "⚠️");
+        return;
     }
+    sbClient.auth.updateUser({ password: newPassword }).then(function(res) {
+        if (res.error) {
+            showAlert("Erreur : " + res.error.message, "❌");
+        } else {
+            showAlert("✅ Mot de passe mis à jour avec succès !", "🐝");
+            try { history.replaceState(null, '', window.location.pathname); } catch(e) {}
+            setTimeout(function(){ window.location.reload(); }, 800);
+        }
+    }).catch(function(err) {
+        showAlert("Erreur : " + (err.message || "inconnue"), "❌");
+    });
 }
 function boot(){
+  if (typeof initSupabase === 'function') initSupabase();
   checkPasswordReset();
   loadAll();
   updateNotifButton();
