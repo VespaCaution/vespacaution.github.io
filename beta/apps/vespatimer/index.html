@@ -1524,19 +1524,11 @@ function initSupabase() {
           }).catch(function(e) { console.log('Background sync failed:', e); });
         }
       }).catch(function(e){ console.log('Session check failed:', e); });
-      // Listen for recovery FIRST, before any other auth call
-sbClient.auth.onAuthStateChange(function(event, session) {
-  if (event === 'PASSWORD_RECOVERY') {
-    window._passwordRecovery = true;
-    if (!window._passwordPromptShown) {
-      window._passwordPromptShown = true;
-      setTimeout(promptNewPassword, 300);
-    }
-  }
+       
 });
     }
   } catch(e) { console.error('Supabase init failed:', e); }
-}
+
 
 function sbError(msg) { showToast('⚠️ ' + (msg || t('account_sync_unavailable'))); }
 
@@ -1751,42 +1743,41 @@ function renderAccountState() {
 function checkIOSInstall(){}
 function checkPasswordReset() {
     var hash = window.location.hash || '';
-    var search = window.location.search || '';
-    var isRecovery = hash.indexOf('type=recovery') !== -1
-                  || search.indexOf('type=recovery') !== -1
-                  || hash.indexOf('access_token') !== -1 && hash.indexOf('recovery') !== -1;
-
+    var isRecovery = hash.indexOf('type=recovery') !== -1;
     if (!isRecovery) return;
 
-    // Give Supabase a moment to parse the URL and establish the recovery session
-    var attempts = 0;
-    var maxAttempts = 20;
-
-    var checkSession = setInterval(function() {
-        attempts++;
-        sbClient.auth.getSession().then(function(res) {
-            var hasSession = res && res.data && res.data.session;
-            if (hasSession || window._passwordRecovery) {
-                clearInterval(checkSession);
-                if (!window._passwordPromptShown) {
-                    window._passwordPromptShown = true;
+    // Try immediately (session may already be set by Supabase)
+    sbClient.auth.getSession().then(function(res) {
+        if (res && res.data && res.data.session) {
+            promptNewPassword();
+        } else {
+            // Wait for the PASSWORD_RECOVERY event (fires when Supabase finishes parsing the hash)
+            var handled = false;
+            sbClient.auth.onAuthStateChange(function(event, session) {
+                if (event === 'PASSWORD_RECOVERY' && !handled) {
+                    handled = true;
                     promptNewPassword();
                 }
-            } else if (attempts >= maxAttempts) {
-                clearInterval(checkSession);
-                if (!window._passwordPromptShown) {
-                    showAlert("Le lien de réinitialisation a expiré ou est invalide. Veuillez demander un nouveau lien.", "❌");
-                }
-            }
-        }).catch(function() {
-            if (attempts >= maxAttempts) {
-                clearInterval(checkSession);
-                if (!window._passwordPromptShown) {
-                    showAlert("Erreur de connexion. Veuillez demander un nouveau lien.", "❌");
-                }
-            }
-        });
-    }, 500);
+            });
+
+            // Fallback: poll for 3 seconds only, no false "expired" alert
+            var tries = 0;
+            var iv = setInterval(function() {
+                tries++;
+                sbClient.auth.getSession().then(function(r) {
+                    if (r && r.data && r.data.session && !handled) {
+                        handled = true;
+                        clearInterval(iv);
+                        promptNewPassword();
+                    } else if (tries >= 6) {
+                        clearInterval(iv);
+                        // Don't show "expired" here — just log it
+                        console.warn('Recovery session not established');
+                    }
+                });
+            }, 500);
+        }
+    });
 }
 
 function promptNewPassword() {
