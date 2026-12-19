@@ -1528,7 +1528,7 @@ function initSupabase() {
     }
   } catch(e) { console.error('Supabase init failed:', e); }
 
-
+}
 function sbError(msg) { showToast('⚠️ ' + (msg || t('account_sync_unavailable'))); }
 
 async function sbPush() {
