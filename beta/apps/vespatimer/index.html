@@ -1741,61 +1741,41 @@ function renderAccountState() {
 
 function checkIOSInstall(){}
 function checkPasswordReset() {
-    var hash = window.location.hash || '';
-    var isRecovery = hash.indexOf('type=recovery') !== -1;
-    if (!isRecovery) return;
+  var params = new URLSearchParams(window.location.search);
+  var tokenHash = params.get('token_hash');
+  var type = params.get('type');
 
-    // Try immediately (session may already be set by Supabase)
-    sbClient.auth.getSession().then(function(res) {
-        if (res && res.data && res.data.session) {
-            promptNewPassword();
-        } else {
-            // Wait for the PASSWORD_RECOVERY event (fires when Supabase finishes parsing the hash)
-            var handled = false;
-            sbClient.auth.onAuthStateChange(function(event, session) {
-                if (event === 'PASSWORD_RECOVERY' && !handled) {
-                    handled = true;
-                    promptNewPassword();
-                }
-            });
+  if (!tokenHash || type !== 'recovery') return;
 
-            // Fallback: poll for 3 seconds only, no false "expired" alert
-            var tries = 0;
-            var iv = setInterval(function() {
-                tries++;
-                sbClient.auth.getSession().then(function(r) {
-                    if (r && r.data && r.data.session && !handled) {
-                        handled = true;
-                        clearInterval(iv);
-                        promptNewPassword();
-                    } else if (tries >= 6) {
-                        clearInterval(iv);
-                        // Don't show "expired" here — just log it
-                        console.warn('Recovery session not established');
-                    }
-                });
-            }, 500);
-        }
-    });
-}
+  // Ask for the new password BEFORE consuming the token
+  var newPassword = prompt("Entrez votre nouveau mot de passe (min. 6 caractères) :");
+  if (!newPassword) return;
+  if (newPassword.length < 6) {
+    showAlert("Le mot de passe doit contenir au moins 6 caractères.", "⚠️");
+    return;
+  }
 
-function promptNewPassword() {
-    var newPassword = prompt("Entrez votre nouveau mot de passe (min. 6 caractères) :");
-    if (!newPassword) return;
-    if (newPassword.length < 6) {
-        showAlert("Le mot de passe doit contenir au moins 6 caractères.", "⚠️");
+  if (!sbClient) initSupabase();
+
+  sbClient.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' })
+    .then(function(res) {
+      if (res.error) {
+        showAlert("Lien invalide ou expiré. Demandez un nouveau lien.", "❌");
         return;
-    }
-    sbClient.auth.updateUser({ password: newPassword }).then(function(res) {
-        if (res.error) {
-            showAlert("Erreur : " + res.error.message, "❌");
-        } else {
-            showAlert("✅ Mot de passe mis à jour avec succès !", "🐝");
-            try { history.replaceState(null, '', window.location.pathname); } catch(e) {}
-            setTimeout(function(){ window.location.reload(); }, 800);
-        }
-    }).catch(function(err) {
-        showAlert("Erreur : " + (err.message || "inconnue"), "❌");
+      }
+      return sbClient.auth.updateUser({ password: newPassword });
+    })
+    .then(function(res) {
+      if (res && res.error) {
+        showAlert("Erreur : " + res.error.message, "❌");
+      } else if (res) {
+        showAlert("✅ Mot de passe mis à jour avec succès !", "🐝");
+        try { history.replaceState(null, '', window.location.pathname); } catch(e) {}
+        setTimeout(function(){ window.location.reload(); }, 800);
+      }
+    })
+    .catch(function(err) {
+      showAlert("Erreur : " + (err.message || "inconnue"), "❌");
     });
 }
 function boot(){
