@@ -8,6 +8,7 @@
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#c47b2e">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <style>
     html, body { overscroll-behavior-y: contain; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -65,11 +66,15 @@
     .modal-title { font-size: 1.15rem; font-weight: 600; color: #c47b2e; margin-bottom: 0.8rem; }
     .modal-body { font-size: 0.95rem; margin-bottom: 1.4rem; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 0.6rem; flex-wrap: wrap; }
-    #authScreen, #resetScreen { max-width: 400px; margin: 10vh auto; padding: 2rem; background: #fffdf7; border-radius: 2rem; text-align: center; border: 1px solid #f0e3cf; }
-    #authScreen h2, #resetScreen h2 { color: #c47b2e; margin-bottom: 1rem; }
-    #authScreen input, #resetScreen input { margin-bottom: 1rem; }
+    #authScreen { max-width: 400px; margin: 10vh auto; padding: 2rem; background: #fffdf7; border-radius: 2rem; text-align: center; border: 1px solid #f0e3cf; }
+    #authScreen h2 { color: #c47b2e; margin-bottom: 1rem; }
+    #authScreen input { margin-bottom: 1rem; }
     #errorBox { display: none; background: #ffcccc; color: red; padding: 15px; border: 2px solid red; margin-bottom: 20px; font-weight: bold; white-space: pre-wrap; }
     .account-btn { position: absolute; top: 1rem; right: 1rem; background: transparent; color: #7a6a58; font-size: 0.8rem; border: 1px solid #7a6a58; padding: 0.3rem 0.8rem; border-radius: 20px; }
+    .custom-alert-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100002; justify-content: center; align-items: center; }
+    .custom-alert { background: #fffdf7; border-radius: 20px; padding: 24px; max-width: 400px; width: 90%; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.3); color: #2e241b; }
+    .custom-alert-button { background: #c47b2e; color: white; border: none; border-radius: 25px; padding: 12px 30px; font-size: 1rem; font-weight: 600; cursor: pointer; min-width: 120px; }
+    .totp-qr { background: white; padding: 10px; border-radius: 12px; display: inline-block; margin: 10px 0; }
     @media (prefers-color-scheme: dark) {
       :root { color-scheme: dark; }
       body { background: #121212 !important; color: #f0f0f0 !important; }
@@ -99,11 +104,12 @@
       .empty-state { background: #1e1e1e !important; color: #a0a0a0 !important; }
       .modal { background: #1e1e1e !important; color: #f0f0f0 !important; }
       .modal-title { color: #c47b2e !important; }
-      #authScreen, #resetScreen { background: #1e1e1e !important; border-color: #333 !important; }
-      #authScreen h2, #resetScreen h2 { color: #c47b2e !important; }
+      #authScreen { background: #1e1e1e !important; border-color: #333 !important; }
+      #authScreen h2 { color: #c47b2e !important; }
       .account-btn { color: #a0a0a0 !important; border-color: #444 !important; }
       .voice-btn { background: #2a2a2a !important; color: #f0f0f0 !important; }
       .voice-btn.active { background: #c47b2e !important; color: #ffffff !important; }
+      .custom-alert { background: #1e1e1e !important; color: #f0f0f0 !important; }
     }
   </style>
 </head>
@@ -112,21 +118,14 @@
 
   <div id="authScreen">
     <img src="logo.png" alt="AlvearCheck Logo" style="max-width: 180px; width: 100%; height: auto; margin: 0 auto 1.5rem auto; display: block;">
-    <input type="email" id="authEmail" placeholder="Email">
+    <h2>Connexion</h2>
+    <input type="email" id="authEmail" placeholder="E-mail">
     <input type="password" id="authPassword" placeholder="Mot de passe">
     <button id="loginBtn" class="primary" style="width: 100%; margin-bottom: 0.5rem;">Se connecter</button>
     <button id="passkeyLoginBtn" class="outline" style="width: 100%; margin-bottom: 0.5rem;">🔐 Se connecter avec biométrie</button>
     <button id="registerBtn" class="outline" style="width: 100%; margin-bottom: 0.5rem;">Créer un compte</button>
     <button id="forgotBtn" style="background: none; color: #7a6a58; font-size: 0.8rem; padding: 0; text-decoration: underline;">Mot de passe oublié ?</button>
     <p id="authMessage" style="margin-top: 1rem; font-weight: bold;"></p>
-  </div>
-
-  <div id="resetScreen" style="display: none;">
-    <h2>Nouveau mot de passe</h2>
-    <p style="margin-bottom: 1rem; font-size: 0.9rem; color: #7a6a58;">Entrez votre nouveau mot de passe ci-dessous.</p>
-    <input type="password" id="newPassword" placeholder="Nouveau mot de passe">
-    <button id="saveNewPasswordBtn" class="primary" style="width: 100%;">Enregistrer</button>
-    <p id="resetMessage" style="margin-top: 1rem; font-weight: bold;"></p>
   </div>
 
   <div class="app" id="app" style="display:none;"></div>
@@ -139,49 +138,54 @@
     <div class="modal-body" id="modalBody">Message</div>
     <div class="modal-actions" id="modalActions"></div>
   </div>
-  <button id="installPwaBtn" style="position: fixed; bottom: 6rem; left: 1rem; background: #c47b2e; color: white; border: none; padding: 0.6rem 1rem; border-radius: 40px; font-weight: bold; box-shadow: 0 4px 10px rgba(0,0,0,0.2); z-index: 1000; display: none;">
-    📲 Installer l'app
-  </button>
+  <button id="installPwaBtn" style="position: fixed; bottom: 6rem; left: 1rem; background: #c47b2e; color: white; border: none; padding: 0.6rem 1rem; border-radius: 40px; font-weight: bold; box-shadow: 0 4px 10px rgba(0,0,0,0.2); z-index: 1000; display: none;">📲 Installer l'app</button>
 
   <script>
-    window.addEventListener('error', function(e) {
-      alert("CRASH: " + e.message + "\nLine: " + e.lineno);
-    });
-    window.onerror = function(msg, url, line) {
-      var box = document.getElementById('errorBox');
-      if (box) { box.style.display = 'block'; box.innerHTML += "CRASH: " + msg + "<br>Line: " + line + "<br><br>"; }
-    };
+    window.addEventListener('error', function(e) { alert("CRASH: " + e.message + "\nLine: " + e.lineno); });
+    window.onerror = function(msg, url, line) { var box = document.getElementById('errorBox'); if (box) { box.style.display = 'block'; box.innerHTML += "CRASH: " + msg + "<br>Line: " + line + "<br><br>"; } };
 
     const SB_APP_ID = 'vespatimer-app2';
     const SB_STORAGE_KEY = 'sb-vespatimer-app2-auth';
-
-    // Same Supabase project as Vespacaution/VespaTimer
     var SUPABASE_URL = 'https://udvxojuwjougueclhexa.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_CRWN6EbaxOnWslk4U58lAA_2dgGkn_C';
 
     var sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: false,
-        storageKey: SB_STORAGE_KEY,
-        experimental: { passkey: true }
-      }
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: SB_STORAGE_KEY, experimental: { passkey: true } }
     });
     var supabase = sbClient;
-
-    var translations = {
-      en: { appName: 'AlvearCheck', apiaryTracker: 'apiary tracker', manageApiaries: 'Manage your apiaries and their hives', addApiary: '＋ Add apiary', apiary: 'apiary', apiaries: 'apiaries', addHive: '＋ Add hive', hive: 'hive', hives: 'hives', backToApiaries: ' Back to apiaries', backToHives: '← Back to hives', edit: '✎ Edit', delete: '✕ Delete', deleteApiaryConfirm: 'Delete this apiary and all its hives?', deleteHiveConfirm: 'Delete this hive?', noApiaries: 'No apiaries yet.', noHives: 'No hives in this apiary.', noVisits: 'No visits recorded yet.', visits: 'Visits', visitHistory: 'visit history', allVisits: '📋 All visits', date: 'Date', maleFrames: 'Male frames', honeyFrames: 'Honey frames', broodFrames: 'Brood frames', swarmRisk: 'Swarm risk', queenColor: 'Queen color', varroa: 'Varroa', remarks: 'Remarks', swarmAlert: '⚠️ swarm alert', atRisk: '⚠️ at risk', swarmAlertActive: '⚠️ Swarm alert active', apiaryName: 'Apiary name *', orientation: 'Orientation', coordinates: 'Coordinates', hiveName: 'Hive name *', queenColorYear: 'Queen color (year)', varroaCount: 'Varroa count', atRiskOfSwarming: 'At risk of swarming', notes: 'Any notes...', save: 'Save changes', create: 'Create', cancel: 'Cancel', pleaseEnterApiaryName: 'Please enter an apiary name.', pleaseEnterHiveName: 'Please enter a hive name.', apiaryNotFound: 'Apiary not found.', hiveNotFound: 'Hive not found.', useMyLocation: 'Use my location', geolocationNotSupported: 'Geolocation not supported.', geolocationError: 'Could not get location: ', exportCSV: '📥 Export CSV', noDataToExport: 'No visits to export.', editApiary: 'Edit apiary', newApiary: 'New apiary', editHive: 'Edit hive', newHive: 'New hive', name: 'Name', queenColorBlue: 'Blue', queenColorWhite: 'White', queenColorYellow: 'Yellow', queenColorRed: 'Red', queenColorGreen: 'Green', swarmWarningLabel: 'Swarm risk', confirmTitle: 'Confirm', alertTitle: 'Notice', deleteTitle: 'Delete', yes: 'Yes', no: 'No', ok: 'OK', account: 'My Account', logout: 'Log out', enableBiometrics: 'Enable biometrics', userId: 'User ID:', biometricEnabled: 'Biometrics enabled!' },
-      fr: { appName: 'AlvearCheck', apiaryTracker: 'suivi des ruchers', manageApiaries: 'Gérez vos ruchers et leurs ruches', addApiary: '＋ Ajouter un rucher', apiary: 'rucher', apiaries: 'ruchers', addHive: '＋ Ajouter une ruche', hive: 'ruche', hives: 'ruches', backToApiaries: ' Retour aux ruchers', backToHives: '← Retour aux ruches', edit: '✎ Modifier', delete: '✕ Supprimer', deleteApiaryConfirm: 'Supprimer ce rucher et toutes ses ruches ?', deleteHiveConfirm: 'Supprimer cette ruche ?', noApiaries: 'Aucun rucher.', noHives: 'Aucune ruche dans ce rucher.', noVisits: 'Aucune visite enregistrée.', visits: 'Visites', visitHistory: 'historique des visites', allVisits: '📋 Toutes les visites', date: 'Date', maleFrames: 'Cadres mâles', honeyFrames: 'Cadres de miel', broodFrames: 'Cadres de couvain', swarmRisk: 'Risque d\'essaimage', queenColor: 'Couleur de la reine', varroa: 'Varroa', remarks: 'Remarques', swarmAlert: '⚠️ alerte essaimage', atRisk: '⚠️ à risque', swarmAlertActive: '⚠️ Alerte essaimage active', apiaryName: 'Nom du rucher *', orientation: 'Orientation', coordinates: 'Coordonnées', hiveName: 'Nom de la ruche *', queenColorYear: 'Couleur de la reine (année)', varroaCount: 'Nombre de varroas', atRiskOfSwarming: 'Risque d\'essaimage', notes: 'Notes...', save: 'Enregistrer', create: 'Créer', cancel: 'Annuler', pleaseEnterApiaryName: 'Veuillez entrer un nom de rucher.', pleaseEnterHiveName: 'Veuillez entrer un nom de ruche.', apiaryNotFound: 'Rucher non trouvé.', hiveNotFound: 'Ruche non trouvée.', useMyLocation: 'Utiliser ma position', geolocationNotSupported: 'Géolocalisation non supportée.', geolocationError: 'Impossible d\'obtenir la position : ', exportCSV: '📥 Exporter CSV', noDataToExport: 'Aucune visite à exporter.', editApiary: 'Modifier le rucher', newApiary: 'Nouveau rucher', editHive: 'Modifier la ruche', newHive: 'Nouvelle ruche', name: 'Nom', queenColorBlue: 'Bleu', queenColorWhite: 'Blanc', queenColorYellow: 'Jaune', queenColorRed: 'Rouge', queenColorGreen: 'Vert', swarmWarningLabel: 'Risque d\'essaimage', confirmTitle: 'Confirmer', alertTitle: 'Avis', deleteTitle: 'Supprimer', yes: 'Oui', no: 'Non', ok: 'OK', account: 'Mon Compte', logout: 'Se déconnecter', enableBiometrics: 'Activer la biométrie', userId: 'ID Utilisateur :', biometricEnabled: 'Biométrie activée !' },
-      de: { appName: 'AlvearCheck', apiaryTracker: 'Bienenstand-Verwaltung', manageApiaries: 'Verwalten Sie Ihre Bienenstände und Völker', addApiary: '＋ Bienenstand hinzufügen', apiary: 'Bienenstand', apiaries: 'Bienenstände', addHive: '＋ Volk hinzufügen', hive: 'Volk', hives: 'Völker', backToApiaries: ' Zurück zu den Bienenständen', backToHives: '← Zurück zu den Völkern', edit: '✎ Bearbeiten', delete: '✕ Löschen', deleteApiaryConfirm: 'Diesen Bienenstand und alle Völker löschen?', deleteHiveConfirm: 'Dieses Volk löschen?', noApiaries: 'Noch keine Bienenstände.', noHives: 'Keine Völker in diesem Bienenstand.', noVisits: 'Noch keine Besuche aufgezeichnet.', visits: 'Besuche', visitHistory: 'Besuchsverlauf', allVisits: '📋 Alle Besuche', date: 'Datum', maleFrames: 'Drohnenrahmen', honeyFrames: 'Honigrahmen', broodFrames: 'Brutrahmen', swarmRisk: 'Schwarmrisiko', queenColor: 'Königinnenfarbe', varroa: 'Varroa', remarks: 'Bemerkungen', swarmAlert: '⚠️ Schwarmalarm', atRisk: '⚠️ gefährdet', swarmAlertActive: '⚠️ Schwarmalarm aktiv', apiaryName: 'Name des Bienenstands *', orientation: 'Ausrichtung', coordinates: 'Koordinaten', hiveName: 'Name des Volkes *', queenColorYear: 'Königinnenfarbe (Jahr)', varroaCount: 'Varroa-Anzahl', atRiskOfSwarming: 'Schwarmrisiko', notes: 'Notizen...', save: 'Speichern', create: 'Erstellen', cancel: 'Abbrechen', pleaseEnterApiaryName: 'Bitte Namen eingeben.', pleaseEnterHiveName: 'Bitte Namen eingeben.', apiaryNotFound: 'Bienenstand nicht gefunden.', hiveNotFound: 'Volk nicht gefunden.', useMyLocation: 'Meinen Standort verwenden', geolocationNotSupported: 'Geolokalisierung nicht unterstützt.', geolocationError: 'Standort nicht ermittelbar: ', exportCSV: '📥 CSV exportieren', noDataToExport: 'Keine Besuche zum Exportieren.', editApiary: 'Bienenstand bearbeiten', newApiary: 'Neuer Bienenstand', editHive: 'Volk bearbeiten', newHive: 'Neues Volk', name: 'Name', queenColorBlue: 'Blau', queenColorWhite: 'Weiß', queenColorYellow: 'Gelb', queenColorRed: 'Rot', queenColorGreen: 'Grün', swarmWarningLabel: 'Schwarmrisiko', confirmTitle: 'Bestätigen', alertTitle: 'Hinweis', deleteTitle: 'Löschen', yes: 'Ja', no: 'Nein', ok: 'OK', account: 'Mein Konto', logout: 'Abmelden', enableBiometrics: 'Biometrie aktivieren', userId: 'Benutzer-ID:', biometricEnabled: 'Biometrie aktiviert!' },
-      it: { appName: 'AlvearCheck', apiaryTracker: 'gestione apiari', manageApiaries: 'Gestisci i tuoi apiari e le loro arnie', addApiary: '＋ Aggiungi apiario', apiary: 'apiario', apiaries: 'apiari', addHive: '＋ Aggiungi arnia', hive: 'arnia', hives: 'arnie', backToApiaries: ' Torna agli apiari', backToHives: '← Torna alle arnie', edit: '✎ Modifica', delete: '✕ Elimina', deleteApiaryConfirm: 'Eliminare questo apiario e tutte le sue arnie?', deleteHiveConfirm: 'Eliminare questa arnia?', noApiaries: 'Nessun apiario.', noHives: 'Nessuna arnia in questo apiario.', noVisits: 'Nessuna visita registrata.', visits: 'Visite', visitHistory: 'cronologia visite', allVisits: '📋 Tutte le visite', date: 'Data', maleFrames: 'Telai da fuchi', honeyFrames: 'Telai di miele', broodFrames: 'Telai di covata', swarmRisk: 'Rischio sciamatura', queenColor: 'Colore della regina', varroa: 'Varroa', remarks: 'Note', swarmAlert: '⚠️ allarme sciamatura', atRisk: '⚠️ a rischio', swarmAlertActive: '⚠️ Allarme sciamatura attivo', apiaryName: 'Nome dell\'apiario *', orientation: 'Orientamento', coordinates: 'Coordinate', hiveName: 'Nome dell\'arnia *', queenColorYear: 'Colore della regina (anno)', varroaCount: 'Numero di varroe', atRiskOfSwarming: 'Rischio di sciamatura', notes: 'Note...', save: 'Salva', create: 'Crea', cancel: 'Annulla', pleaseEnterApiaryName: 'Inserisci un nome per l\'apiario.', pleaseEnterHiveName: 'Inserisci un nome per l\'arnia.', apiaryNotFound: 'Apiario non trovato.', hiveNotFound: 'Arnia non trovata.', useMyLocation: 'Usa la mia posizione', geolocationNotSupported: 'Geolocalizzazione non supportata.', geolocationError: 'Impossibile ottenere la posizione: ', exportCSV: '📥 Esporta CSV', noDataToExport: 'Nessuna visita da esportare.', editApiary: 'Modifica apiario', newApiary: 'Nuovo apiario', editHive: 'Modifica arnia', newHive: 'Nuova arnia', name: 'Nome', queenColorBlue: 'Blu', queenColorWhite: 'Bianco', queenColorYellow: 'Giallo', queenColorRed: 'Rosso', queenColorGreen: 'Verde', swarmWarningLabel: 'Rischio sciamatura', confirmTitle: 'Conferma', alertTitle: 'Avviso', deleteTitle: 'Elimina', yes: 'Sì', no: 'No', ok: 'OK', account: 'Mio Account', logout: 'Disconnetti', enableBiometrics: 'Abilita biometria', userId: 'ID Utente:', biometricEnabled: 'Biometria abilitata!' },
-      rm: { appName: 'AlvearCheck', apiaryTracker: 'administraziun dals apiars', manageApiaries: 'Administrescha tes apiars e lur avieuls', addApiary: '＋ Agiuntar in apiari', apiary: 'apiari', apiaries: 'apiars', addHive: '＋ Agiuntar in avieul', hive: 'avieul', hives: 'avieuls', backToApiaries: ' Enavos als apiars', backToHives: '← Enavos als avieuls', edit: '✎ Modifitgar', delete: '✕ Stizzar', deleteApiaryConfirm: 'Stizzar quest apiari e tut ses avieuls?', deleteHiveConfirm: 'Stizzar quest avieul?', noApiaries: 'Nagins apiars.', noHives: 'Nagins avieuls en quest apiari.', noVisits: 'Naginas visitas registradas.', visits: 'Visitas', visitHistory: 'cronologia da las visitas', allVisits: '📋 Tut las visitas', date: 'Data', maleFrames: 'Framas da drones', honeyFrames: 'Framas da mel', broodFrames: 'Framas da cova', swarmRisk: 'Ristga da sciamar', queenColor: 'Colur da la regina', varroa: 'Varroa', remarks: 'Remarcas', swarmAlert: '⚠️ alarm da sciamar', atRisk: '⚠️ en ristga', swarmAlertActive: '⚠️ Alarm da sciamar activ', apiaryName: 'Num da l\'apiari *', orientation: 'Orientaziun', coordinates: 'Coordinatas', hiveName: 'Num da l\'avieul *', queenColorYear: 'Colur da la regina (onn)', varroaCount: 'Dumber da varroas', atRiskOfSwarming: 'Ristga da sciamar', notes: 'Notas...', save: 'Salvar', create: 'Crear', cancel: 'Annullar', pleaseEnterApiaryName: 'Endatescha in num per l\'apiari.', pleaseEnterHiveName: 'Endatescha in num per l\'avieul.', apiaryNotFound: 'Apiari betg chattà.', hiveNotFound: 'Avieul betg chattà.', useMyLocation: 'Duvrar mia posiziun', geolocationNotSupported: 'Geolocalisaziun betg sustegnida.', geolocationError: 'Betg pussaivel da survegnir la posiziun: ', exportCSV: '📥 Exportar CSV', noDataToExport: 'Naginas visitas da exportar.', editApiary: 'Modifitgar l\'apiari', newApiary: 'Nov apiari', editHive: 'Modifitgar l\'avieul', newHive: 'Nov avieul', name: 'Num', queenColorBlue: 'Blau', queenColorWhite: 'Alv', queenColorYellow: 'Mellen', queenColorRed: 'Cotschna', queenColorGreen: 'Verd', swarmWarningLabel: 'Ristga da sciamar', confirmTitle: 'Confirmar', alertTitle: 'Avvis', deleteTitle: 'Stizzar', yes: 'Gea', no: 'Na', ok: 'OK', account: 'Mes Cont', logout: 'Sortir', enableBiometrics: 'Activar la biometrica', userId: 'ID Utilisader:', biometricEnabled: 'Biometrica activada!' }
-    };
 
     var currentLang = localStorage.getItem('vespacaution_lang') || 'fr';
     var currentUser = null;
     function t(key) { return (translations[currentLang] && translations[currentLang][key]) || translations.en[key] || key; }
     function escapeHtml(str) { if (str == null) return ''; return String(str).replace(/[&<>"]/g, function(m) { if (m === '&') return '&amp;'; if (m === '<') return '&lt;'; if (m === '>') return '&gt;'; if (m === '"') return '&quot;'; return m; }); }
+
+    var translations = {
+      en: { apiaryTracker:'apiary tracker', manageApiaries:'Manage your apiaries and their hives', addApiary:'＋ Add apiary', apiary:'apiary', apiaries:'apiaries', addHive:'＋ Add hive', hive:'hive', hives:'hives', backToApiaries:' Back to apiaries', backToHives:'← Back to hives', edit:'✎ Edit', delete:'✕ Delete', deleteApiaryConfirm:'Delete this apiary and all its hives?', deleteHiveConfirm:'Delete this hive?', noApiaries:'No apiaries yet.', noHives:'No hives in this apiary.', noVisits:'No visits recorded yet.', visits:'Visits', visitHistory:'visit history', allVisits:'📋 All visits', date:'Date', maleFrames:'Male frames', honeyFrames:'Honey frames', broodFrames:'Brood frames', swarmRisk:'Swarm risk', queenColor:'Queen color', varroa:'Varroa', remarks:'Remarks', swarmAlert:'⚠️ swarm alert', atRisk:'⚠️ at risk', swarmAlertActive:'⚠️ Swarm alert active', apiaryName:'Apiary name *', orientation:'Orientation', coordinates:'Coordinates', hiveName:'Hive name *', queenColorYear:'Queen color (year)', varroaCount:'Varroa count', atRiskOfSwarming:'At risk of swarming', notes:'Any notes...', save:'Save changes', create:'Create', cancel:'Cancel', pleaseEnterApiaryName:'Please enter an apiary name.', pleaseEnterHiveName:'Please enter a hive name.', apiaryNotFound:'Apiary not found.', hiveNotFound:'Hive not found.', useMyLocation:'Use my location', geolocationNotSupported:'Geolocation not supported.', geolocationError:'Could not get location: ', exportCSV:'📥 Export CSV', noDataToExport:'No visits to export.', editApiary:'Edit apiary', newApiary:'New apiary', editHive:'Edit hive', newHive:'New hive', name:'Name', queenColorBlue:'Blue', queenColorWhite:'White', queenColorYellow:'Yellow', queenColorRed:'Red', queenColorGreen:'Green', swarmWarningLabel:'Swarm risk', confirmTitle:'Confirm', alertTitle:'Notice', deleteTitle:'Delete', yes:'Yes', no:'No', ok:'OK', account:'My Account', logout:'Log out', enableBiometrics:'Enable biometrics', userId:'User ID:', biometricEnabled:'Biometrics enabled!',
+        account_title:'Account', account_sign_in:'Sign in', account_sign_in_bio:'🔐 Sign in with biometrics', account_no_account:'No account yet? Create one', account_forgot:'Forgot password?', account_create:'Create account', account_create_btn:'Create account', account_profile:'My account', account_sign_out:'🚪 Sign out', account_change_email:'✉️ Change email', account_change_password:'🔑 Change password', account_delete:'🗑️ Delete account', account_delete_confirm:'Permanently delete your account and all your data?', account_email_sent:'📧 Check your inbox to confirm.', account_password_changed:'✅ Password updated!', account_deleted:'✅ Account deleted.',
+        totp_setup_btn:'🔐 Set up TOTP', totp_disable_btn:'🔓 Disable TOTP', totp_not_set:'TOTP not configured', totp_configured:'TOTP enabled', totp_scan_qr:'Scan this QR code with your authenticator app:', totp_secret:'Or enter the secret:', totp_code_placeholder:'6-digit code', totp_validate:'Validate', totp_invalid_code:'Invalid or expired code.', totp_enabled:'✅ TOTP enabled!', totp_disabled:'🔓 TOTP disabled.', totp_setup_error:'TOTP: ', totp_disable_confirm:'Disable TOTP? You will no longer be able to reset your password.', totp_prompt_code:'TOTP 6-digit code from your authenticator:', totp_reset_new_pw:'New password (min. 6 characters):', totp_reset_success:'✅ Password reset!', totp_reset_error:'Error: ',
+        deleteAccount:'Delete account', changeEmail:'Change email', changePassword:'Change password', emailSent:'Verification email sent. Please check your inbox.', passwordChanged:'Password updated!', accountDeleted:'Account deleted.', confirmDeleteAccount:'Delete your account and all your data?'
+      },
+      fr: { apiaryTracker:'suivi des ruchers', manageApiaries:'Gérez vos ruchers et leurs ruches', addApiary:'＋ Ajouter un rucher', apiary:'rucher', apiaries:'ruchers', addHive:'＋ Ajouter une ruche', hive:'ruche', hives:'ruches', backToApiaries:' Retour aux ruchers', backToHives:'← Retour aux ruches', edit:'✎ Modifier', delete:'✕ Supprimer', deleteApiaryConfirm:'Supprimer ce rucher et toutes ses ruches ?', deleteHiveConfirm:'Supprimer cette ruche ?', noApiaries:'Aucun rucher.', noHives:'Aucune ruche dans ce rucher.', noVisits:'Aucune visite enregistrée.', visits:'Visites', visitHistory:'historique des visites', allVisits:'📋 Toutes les visites', date:'Date', maleFrames:'Cadres mâles', honeyFrames:'Cadres de miel', broodFrames:'Cadres de couvain', swarmRisk:'Risque d\'essaimage', queenColor:'Couleur de la reine', varroa:'Varroa', remarks:'Remarques', swarmAlert:'⚠️ alerte essaimage', atRisk:'⚠️ à risque', swarmAlertActive:'⚠️ Alerte essaimage active', apiaryName:'Nom du rucher *', orientation:'Orientation', coordinates:'Coordonnées', hiveName:'Nom de la ruche *', queenColorYear:'Couleur de la reine (année)', varroaCount:'Nombre de varroas', atRiskOfSwarming:'Risque d\'essaimage', notes:'Notes...', save:'Enregistrer', create:'Créer', cancel:'Annuler', pleaseEnterApiaryName:'Veuillez entrer un nom de rucher.', pleaseEnterHiveName:'Veuillez entrer un nom de ruche.', apiaryNotFound:'Rucher non trouvé.', hiveNotFound:'Ruche non trouvée.', useMyLocation:'Utiliser ma position', geolocationNotSupported:'Géolocalisation non supportée.', geolocationError:'Impossible d\'obtenir la position : ', exportCSV:'📥 Exporter CSV', noDataToExport:'Aucune visite à exporter.', editApiary:'Modifier le rucher', newApiary:'Nouveau rucher', editHive:'Modifier la ruche', newHive:'Nouvelle ruche', name:'Nom', queenColorBlue:'Bleu', queenColorWhite:'Blanc', queenColorYellow:'Jaune', queenColorRed:'Rouge', queenColorGreen:'Vert', swarmWarningLabel:'Risque d\'essaimage', confirmTitle:'Confirmer', alertTitle:'Avis', deleteTitle:'Supprimer', yes:'Oui', no:'Non', ok:'OK', account:'Mon Compte', logout:'Se déconnecter', enableBiometrics:'Activer la biométrie', userId:'ID Utilisateur :', biometricEnabled:'Biométrie activée !',
+        account_title:'Compte', account_sign_in:'Se connecter', account_sign_in_bio:'🔐 Se connecter avec biométrie', account_no_account:'Pas encore de compte ? Créer un compte', account_forgot:'Mot de passe oublié ?', account_create:'Créer un compte', account_create_btn:'Créer le compte', account_profile:'Mon compte', account_sign_out:'🚪 Se déconnecter', account_change_email:'✉️ Changer l\'e-mail', account_change_password:'🔑 Changer le mot de passe', account_delete:'🗑️ Supprimer le compte', account_delete_confirm:'Supprimer définitivement votre compte et toutes vos données ?', account_email_sent:'📧 Vérifiez votre boîte mail pour confirmer.', account_password_changed:'✅ Mot de passe mis à jour !', account_deleted:'✅ Compte supprimé.',
+        totp_setup_btn:'🔐 Configurer TOTP', totp_disable_btn:'🔓 Désactiver TOTP', totp_not_set:'TOTP non configuré', totp_configured:'TOTP activé', totp_scan_qr:'Scannez ce QR code avec votre application d\'authentification :', totp_secret:'Ou saisissez le secret :', totp_code_placeholder:'Code à 6 chiffres', totp_validate:'Valider', totp_invalid_code:'Code invalide ou expiré.', totp_enabled:'✅ TOTP activé !', totp_disabled:'🔓 TOTP désactivé.', totp_setup_error:'TOTP : ', totp_disable_confirm:'Désactiver TOTP ? Vous ne pourrez plus réinitialiser votre mot de passe.', totp_prompt_code:'Code TOTP à 6 chiffres depuis votre authentificateur :', totp_reset_new_pw:'Nouveau mot de passe (min. 6 caractères) :', totp_reset_success:'✅ Mot de passe réinitialisé !', totp_reset_error:'Erreur : ',
+        deleteAccount:'Supprimer le compte', changeEmail:'Changer l\'e-mail', changePassword:'Changer le mot de passe', emailSent:'E-mail de vérification envoyé. Vérifiez votre boîte.', passwordChanged:'Mot de passe mis à jour !', accountDeleted:'Compte supprimé.', confirmDeleteAccount:'Supprimer votre compte et toutes vos données ?'
+      },
+      de: { apiaryTracker:'Bienenstand-Verwaltung', manageApiaries:'Verwalten Sie Ihre Bienenstände und Völker', addApiary:'＋ Bienenstand hinzufügen', apiary:'Bienenstand', apiaries:'Bienenstände', addHive:'＋ Volk hinzufügen', hive:'Volk', hives:'Völker', backToApiaries:' Zurück zu den Bienenständen', backToHives:'← Zurück zu den Völkern', edit:'✎ Bearbeiten', delete:'✕ Löschen', deleteApiaryConfirm:'Diesen Bienenstand und alle Völker löschen?', deleteHiveConfirm:'Dieses Volk löschen?', noApiaries:'Noch keine Bienenstände.', noHives:'Keine Völker in diesem Bienenstand.', noVisits:'Noch keine Besuche aufgezeichnet.', visits:'Besuche', visitHistory:'Besuchsverlauf', allVisits:'📋 Alle Besuche', date:'Datum', maleFrames:'Drohnenrahmen', honeyFrames:'Honigrahmen', broodFrames:'Brutrahmen', swarmRisk:'Schwarmrisiko', queenColor:'Königinnenfarbe', varroa:'Varroa', remarks:'Bemerkungen', swarmAlert:'⚠️ Schwarmalarm', atRisk:'⚠️ gefährdet', swarmAlertActive:'⚠️ Schwarmalarm aktiv', apiaryName:'Name des Bienenstands *', orientation:'Ausrichtung', coordinates:'Koordinaten', hiveName:'Name des Volkes *', queenColorYear:'Königinnenfarbe (Jahr)', varroaCount:'Varroa-Anzahl', atRiskOfSwarming:'Schwarmrisiko', notes:'Notizen...', save:'Speichern', create:'Erstellen', cancel:'Abbrechen', pleaseEnterApiaryName:'Bitte Namen eingeben.', pleaseEnterHiveName:'Bitte Namen eingeben.', apiaryNotFound:'Bienenstand nicht gefunden.', hiveNotFound:'Volk nicht gefunden.', useMyLocation:'Meinen Standort verwenden', geolocationNotSupported:'Geolokalisierung nicht unterstützt.', geolocationError:'Standort nicht ermittelbar: ', exportCSV:'📥 CSV exportieren', noDataToExport:'Keine Besuche zum Exportieren.', editApiary:'Bienenstand bearbeiten', newApiary:'Neuer Bienenstand', editHive:'Volk bearbeiten', newHive:'Neues Volk', name:'Name', queenColorBlue:'Blau', queenColorWhite:'Weiß', queenColorYellow:'Gelb', queenColorRed:'Rot', queenColorGreen:'Grün', swarmWarningLabel:'Schwarmrisiko', confirmTitle:'Bestätigen', alertTitle:'Hinweis', deleteTitle:'Löschen', yes:'Ja', no:'Nein', ok:'OK', account:'Mein Konto', logout:'Abmelden', enableBiometrics:'Biometrie aktivieren', userId:'Benutzer-ID:', biometricEnabled:'Biometrie aktiviert!',
+        account_title:'Konto', account_sign_in:'Anmelden', account_sign_in_bio:'🔐 Mit Biometrie anmelden', account_no_account:'Noch kein Konto? Konto erstellen', account_forgot:'Passwort vergessen?', account_create:'Konto erstellen', account_create_btn:'Konto erstellen', account_profile:'Mein Konto', account_sign_out:'🚪 Abmelden', account_change_email:'✉️ E-Mail ändern', account_change_password:'🔑 Passwort ändern', account_delete:'🗑️ Konto löschen', account_delete_confirm:'Ihr Konto und alle Daten endgültig löschen?', account_email_sent:'📧 Überprüfen Sie Ihren Posteingang.', account_password_changed:'✅ Passwort aktualisiert!', account_deleted:'✅ Konto gelöscht.',
+        totp_setup_btn:'🔐 TOTP einrichten', totp_disable_btn:'🔓 TOTP deaktivieren', totp_not_set:'TOTP nicht konfiguriert', totp_configured:'TOTP aktiviert', totp_scan_qr:'Scannen Sie diesen QR-Code mit Ihrer Authenticator-App:', totp_secret:'Oder geben Sie das Geheimnis ein:', totp_code_placeholder:'6-stelliger Code', totp_validate:'Bestätigen', totp_invalid_code:'Ungültiger oder abgelaufener Code.', totp_enabled:'✅ TOTP aktiviert!', totp_disabled:'🔓 TOTP deaktiviert.', totp_setup_error:'TOTP: ', totp_disable_confirm:'TOTP deaktivieren? Sie können Ihr Passwort dann nicht mehr zurücksetzen.', totp_prompt_code:'6-stelliger TOTP-Code aus Ihrer Authenticator-App:', totp_reset_new_pw:'Neues Passwort (min. 6 Zeichen):', totp_reset_success:'✅ Passwort zurückgesetzt!', totp_reset_error:'Fehler: ',
+        deleteAccount:'Konto löschen', changeEmail:'E-Mail ändern', changePassword:'Passwort ändern', emailSent:'Bestätigungs-E-Mail gesendet.', passwordChanged:'Passwort aktualisiert!', accountDeleted:'Konto gelöscht.', confirmDeleteAccount:'Ihr Konto und alle Daten löschen?'
+      },
+      it: { apiaryTracker:'gestione apiari', manageApiaries:'Gestisci i tuoi apiari e le loro arnie', addApiary:'＋ Aggiungi apiario', apiary:'apiario', apiaries:'apiari', addHive:'＋ Aggiungi arnia', hive:'arnia', hives:'arnie', backToApiaries:' Torna agli apiari', backToHives:'← Torna alle arnie', edit:'✎ Modifica', delete:'✕ Elimina', deleteApiaryConfirm:'Eliminare questo apiario e tutte le sue arnie?', deleteHiveConfirm:'Eliminare questa arnia?', noApiaries:'Nessun apiario.', noHives:'Nessuna arnia in questo apiario.', noVisits:'Nessuna visita registrata.', visits:'Visite', visitHistory:'cronologia visite', allVisits:'📋 Tutte le visite', date:'Data', maleFrames:'Telai da fuchi', honeyFrames:'Telai di miele', broodFrames:'Telai di covata', swarmRisk:'Rischio sciamatura', queenColor:'Colore della regina', varroa:'Varroa', remarks:'Note', swarmAlert:'⚠️ allarme sciamatura', atRisk:'⚠️ a rischio', swarmAlertActive:'⚠️ Allarme sciamatura attivo', apiaryName:'Nome dell\'apiario *', orientation:'Orientamento', coordinates:'Coordinate', hiveName:'Nome dell\'arnia *', queenColorYear:'Colore della regina (anno)', varroaCount:'Numero di varroe', atRiskOfSwarming:'Rischio di sciamatura', notes:'Note...', save:'Salva', create:'Crea', cancel:'Annulla', pleaseEnterApiaryName:'Inserisci un nome per l\'apiario.', pleaseEnterHiveName:'Inserisci un nome per l\'arnia.', apiaryNotFound:'Apiario non trovato.', hiveNotFound:'Arnia non trovata.', useMyLocation:'Usa la mia posizione', geolocationNotSupported:'Geolocalizzazione non supportata.', geolocationError:'Impossibile ottenere la posizione: ', exportCSV:'📥 Esporta CSV', noDataToExport:'Nessuna visita da esportare.', editApiary:'Modifica apiario', newApiary:'Nuovo apiario', editHive:'Modifica arnia', newHive:'Nuova arnia', name:'Nome', queenColorBlue:'Blu', queenColorWhite:'Bianco', queenColorYellow:'Giallo', queenColorRed:'Rosso', queenColorGreen:'Verde', swarmWarningLabel:'Rischio sciamatura', confirmTitle:'Conferma', alertTitle:'Avviso', deleteTitle:'Elimina', yes:'Sì', no:'No', ok:'OK', account:'Mio Account', logout:'Disconnetti', enableBiometrics:'Abilita biometria', userId:'ID Utente:', biometricEnabled:'Biometria abilitata!',
+        account_title:'Account', account_sign_in:'Accedi', account_sign_in_bio:'🔐 Accedi con biometria', account_no_account:'Non hai un account? Creane uno', account_forgot:'Password dimenticata?', account_create:'Crea account', account_create_btn:'Crea account', account_profile:'Il mio account', account_sign_out:'🚪 Esci', account_change_email:'✉️ Cambia email', account_change_password:'🔑 Cambia password', account_delete:'🗑️ Elimina account', account_delete_confirm:'Eliminare definitivamente account e tutti i dati?', account_email_sent:'📧 Controlla la casella di posta.', account_password_changed:'✅ Password aggiornata!', account_deleted:'✅ Account eliminato.',
+        totp_setup_btn:'🔐 Configura TOTP', totp_disable_btn:'🔓 Disattiva TOTP', totp_not_set:'TOTP non configurato', totp_configured:'TOTP attivato', totp_scan_qr:'Scansiona questo codice QR con la tua app di autenticazione:', totp_secret:'Oppure inserisci il segreto:', totp_code_placeholder:'Codice a 6 cifre', totp_validate:'Convalida', totp_invalid_code:'Codice non valido o scaduto.', totp_enabled:'✅ TOTP attivato!', totp_disabled:'🔓 TOTP disattivato.', totp_setup_error:'TOTP: ', totp_disable_confirm:'Disattivare TOTP? Non potrai più reimpostare la password.', totp_prompt_code:'Codice TOTP a 6 cifre dalla tua app di autenticazione:', totp_reset_new_pw:'Nuova password (min. 6 caratteri):', totp_reset_success:'✅ Password reimpostata!', totp_reset_error:'Errore: ',
+        deleteAccount:'Elimina account', changeEmail:'Cambia email', changePassword:'Cambia password', emailSent:'Email di verifica inviata.', passwordChanged:'Password aggiornata!', accountDeleted:'Account eliminato.', confirmDeleteAccount:'Eliminare account e tutti i dati?'
+      },
+      rm: { apiaryTracker:'administraziun dals apiars', manageApiaries:'Administrescha tes apiars e lur avieuls', addApiary:'＋ Agiuntar in apiari', apiary:'apiari', apiaries:'apiars', addHive:'＋ Agiuntar in avieul', hive:'avieul', hives:'avieuls', backToApiaries:' Enavos als apiars', backToHives:'← Enavos als avieuls', edit:'✎ Modifitgar', delete:'✕ Stizzar', deleteApiaryConfirm:'Stizzar quest apiari e tut ses avieuls?', deleteHiveConfirm:'Stizzar quest avieul?', noApiaries:'Nagins apiars.', noHives:'Nagins avieuls en quest apiari.', noVisits:'Naginas visitas registradas.', visits:'Visitas', visitHistory:'cronologia da las visitas', allVisits:'📋 Tut las visitas', date:'Data', maleFrames:'Framas da drones', honeyFrames:'Framas da mel', broodFrames:'Framas da cova', swarmRisk:'Ristga da sciamar', queenColor:'Colur da la regina', varroa:'Varroa', remarks:'Remarcas', swarmAlert:'⚠️ alarm da sciamar', atRisk:'⚠️ en ristga', swarmAlertActive:'⚠️ Alarm da sciamar activ', apiaryName:'Num da l\'apiari *', orientation:'Orientaziun', coordinates:'Coordinatas', hiveName:'Num da l\'avieul *', queenColorYear:'Colur da la regina (onn)', varroaCount:'Dumber da varroas', atRiskOfSwarming:'Ristga da sciamar', notes:'Notas...', save:'Salvar', create:'Crear', cancel:'Annullar', pleaseEnterApiaryName:'Endatescha in num per l\'apiari.', pleaseEnterHiveName:'Endatescha in num per l\'avieul.', apiaryNotFound:'Apiari betg chattà.', hiveNotFound:'Avieul betg chattà.', useMyLocation:'Duvrar mia posiziun', geolocationNotSupported:'Geolocalisaziun betg sustegnida.', geolocationError:'Betg pussaivel da survegnir la posiziun: ', exportCSV:'📥 Exportar CSV', noDataToExport:'Naginas visitas da exportar.', editApiary:'Modifitgar l\'apiari', newApiary:'Nov apiari', editHive:'Modifitgar l\'avieul', newHive:'Nov avieul', name:'Num', queenColorBlue:'Blau', queenColorWhite:'Alv', queenColorYellow:'Mellen', queenColorRed:'Cotschna', queenColorGreen:'Verd', swarmWarningLabel:'Ristga da sciamar', confirmTitle:'Confirmar', alertTitle:'Avvis', deleteTitle:'Stizzar', yes:'Gea', no:'Na', ok:'OK', account:'Mes Cont', logout:'Sortir', enableBiometrics:'Activar la biometrica', userId:'ID Utilisader:', biometricEnabled:'Biometrica activada!',
+        account_title:'Conto', account_sign_in:'S\'annunziar', account_sign_in_bio:'🔐 S\'annunziar cun biometria', account_no_account:'Anc nagin conto? Crear in conto', account_forgot:'Emblidà il pled-clav?', account_create:'Crear in conto', account_create_btn:'Crear il conto', account_profile:'Mes conto', account_sign_out:'🚪 Sortir', account_change_email:'✉️ Midar e-mail', account_change_password:'🔑 Midar pled-clav', account_delete:'🗑️ Stizzar il conto', account_delete_confirm:'Stizzar definitivamain tes conto e tutas datas?', account_email_sent:'📧 Controllescha tia posta.', account_password_changed:'✅ Pled-clav actualisà!', account_deleted:'✅ Conto stizzà.',
+        totp_setup_btn:'🔐 Configurar TOTP', totp_disable_btn:'🔓 Deactivar TOTP', totp_not_set:'TOTP betg configurà', totp_configured:'TOTP activà', totp_scan_qr:'Scannescha quest codex QR cun tia app d\'autentificaziun:', totp_secret:'U endatescha il secret:', totp_code_placeholder:'Codex da 6 cifras', totp_validate:'Confermar', totp_invalid_code:'Codex nunvalaivel u scadì.', totp_enabled:'✅ TOTP activà!', totp_disabled:'🔓 TOTP deactivà.', totp_setup_error:'TOTP: ', totp_disable_confirm:'Deactivar TOTP? Ti na pos betg pli redefinir tes pled-clav.', totp_prompt_code:'Codex TOTP da 6 cifras da tia app d\'autentificaziun:', totp_reset_new_pw:'Nov pled-clav (min. 6 caracteres):', totp_reset_success:'✅ Pled-clav redefinì!', totp_reset_error:'Sbagl: ',
+        deleteAccount:'Stizzar il conto', changeEmail:'Midar e-mail', changePassword:'Midar pled-clav', emailSent:'E-mail da verificaziun tramessa.', passwordChanged:'Pled-clav actualisà!', accountDeleted:'Conto stizzà.', confirmDeleteAccount:'Stizzar tes conto e tutas datas?'
+      }
+    };
 
     var appData = { apiaries: [] };
     var currentView = 'apiary-list';
@@ -191,7 +195,7 @@
     var editHiveData = null;
     var geoLoading = false;
 
-    // --- AUTH LOGIC ---
+    // --- AUTH ---
     document.getElementById('loginBtn').onclick = async function() {
       var email = document.getElementById('authEmail').value;
       var pass = document.getElementById('authPassword').value;
@@ -199,9 +203,8 @@
       msg.innerText = "Connecting..."; msg.style.color = "#c47b2e";
       var result = await supabase.auth.signInWithPassword({ email: email, password: pass });
       if (result.error) { msg.innerText = "Error: " + result.error.message; msg.style.color = "red"; }
-      else { showApp(); }
+      else showApp();
     };
-
     document.getElementById('registerBtn').onclick = async function() {
       var email = document.getElementById('authEmail').value;
       var pass = document.getElementById('authPassword').value;
@@ -211,154 +214,119 @@
       if (result.error) { msg.innerText = "Error: " + result.error.message; msg.style.color = "red"; }
       else { msg.innerText = "Account created! Now click Log In."; msg.style.color = "green"; }
     };
-
     document.getElementById('forgotBtn').onclick = async function() {
       var email = document.getElementById('authEmail').value;
       var msg = document.getElementById('authMessage');
       if (!email) { msg.innerText = "Please enter your email first."; msg.style.color = "red"; return; }
-      msg.innerText = "Sending reset email..."; msg.style.color = "#c47b2e";
-      // Site URL points to AlvearCheck path, template appends ?token_hash=...&type=recovery
-      var result = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname });
-      if (result.error) { msg.innerText = "Error: " + result.error.message; msg.style.color = "red"; }
-      else { msg.innerText = "Email sent! Check your inbox."; msg.style.color = "green"; }
+      var code = prompt(t('totp_prompt_code'));
+      if (!code) return;
+      var newPw = prompt(t('totp_reset_new_pw'));
+      if (!newPw || newPw.length < 6) { msg.innerText = "Mot de passe trop court."; msg.style.color = "red"; return; }
+      msg.innerText = "Vérification..."; msg.style.color = "#c47b2e";
+      try {
+        var res = await supabase.functions.invoke('reset-password-totp', { body: { email: email, code: code.trim(), newPassword: newPw } });
+        if (res.error) throw res.error;
+        if (res.data && res.data.ok) { msg.innerText = t('totp_reset_success'); msg.style.color = "green"; }
+        else { msg.innerText = t('totp_invalid_code'); msg.style.color = "red"; }
+      } catch(e) { msg.innerText = t('totp_reset_error') + (e.message || "inconnue"); msg.style.color = "red"; }
     };
-
     document.getElementById('passkeyLoginBtn').onclick = async function() {
       var msg = document.getElementById('authMessage');
       msg.innerText = "Biometric verification..."; msg.style.color = "#c47b2e";
-      try {
-        var result = await supabase.auth.signInWithPasskey();
-        if (result.error) throw result.error;
-        showApp();
-      } catch (err) { msg.innerText = "Error: " + err.message; msg.style.color = "red"; }
+      try { var result = await supabase.auth.signInWithPasskey(); if (result.error) throw result.error; showApp(); }
+      catch (err) { msg.innerText = "Error: " + err.message; msg.style.color = "red"; }
     };
 
-    // --- TOKEN HASH RECOVERY FLOW (new template) ---
-    (function checkTokenHashRecovery() {
-      var params = new URLSearchParams(window.location.search);
-      var tokenHash = params.get('token_hash');
-      var type = params.get('type');
-      if (tokenHash && type === 'recovery') {
-        document.getElementById('authScreen').style.display = 'none';
-        document.getElementById('resetScreen').style.display = 'block';
-        document.getElementById('saveNewPasswordBtn').onclick = async function() {
-          var newPass = document.getElementById('newPassword').value;
-          var msg = document.getElementById('resetMessage');
-          if (!newPass || newPass.length < 6) { msg.innerText = "Password must be at least 6 characters."; msg.style.color = "red"; return; }
-          msg.innerText = "Saving..."; msg.style.color = "#c47b2e";
-          var verify = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' });
-          if (verify.error) { msg.innerText = "Error: " + verify.error.message; msg.style.color = "red"; return; }
-          var upd = await supabase.auth.updateUser({ password: newPass });
-          if (upd.error) { msg.innerText = "Error: " + upd.error.message; msg.style.color = "red"; }
-          else {
-            msg.innerText = "Password updated! Redirecting..."; msg.style.color = "green";
-            try { history.replaceState(null, '', window.location.pathname); } catch(e) {}
-            setTimeout(function() { document.getElementById('resetScreen').style.display = 'none'; showApp(); }, 1200);
-          }
-        };
-      }
-    })();
-
-    // Legacy reset handler (kept for #access_token links)
-    document.getElementById('saveNewPasswordBtn').onclick = async function() {
-      var newPass = document.getElementById('newPassword').value;
-      var msg = document.getElementById('resetMessage');
-      if (!newPass || newPass.length < 6) { msg.innerText = "Enter a password (min 6)."; msg.style.color = "red"; return; }
-      msg.innerText = "Saving..."; msg.style.color = "#c47b2e";
-      var result = await supabase.auth.updateUser({ password: newPass });
-      if (result.error) { msg.innerText = "Error: " + result.error.message; msg.style.color = "red"; }
-      else { msg.innerText = "Password updated! Redirecting..."; msg.style.color = "green"; setTimeout(function() { document.getElementById('resetScreen').style.display = 'none'; showApp(); }, 1500); }
-    };
-
-    // --- AUTH STATE LISTENER ---
+    // --- AUTH STATE ---
     supabase.auth.onAuthStateChange(function(event, session) {
-      if (event === 'PASSWORD_RECOVERY') {
-        document.getElementById('authScreen').style.display = 'none';
-        document.getElementById('resetScreen').style.display = 'block';
-        return;
-      }
-      if (session && session.user) {
-        currentUser = session.user;
-        if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') { showApp(); }
-      } else if (event === 'SIGNED_OUT') {
-        currentUser = null;
-        appData = { apiaries: [] };
-        document.getElementById('app').style.display = 'none';
-        document.getElementById('voiceBtn').style.display = 'none';
-        document.getElementById('resetScreen').style.display = 'none';
-        document.getElementById('authScreen').style.display = 'block';
-        if (typeof render === 'function') render();
-      }
+      if (session && session.user) { currentUser = session.user; if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') showApp(); }
+      else if (event === 'SIGNED_OUT') { currentUser = null; appData = { apiaries: [] }; document.getElementById('app').style.display = 'none'; document.getElementById('voiceBtn').style.display = 'none'; document.getElementById('authScreen').style.display = 'block'; if (typeof render === 'function') render(); }
     });
 
-    // --- INITIAL SESSION CHECK & CLOUD SYNC ---
+    // --- SESSION + SYNC ---
     supabase.auth.getSession().then(function(res) {
       if (res && res.data && res.data.session && res.data.session.user) {
         currentUser = res.data.session.user;
         showApp();
         supabase.from('user_data').select('data').eq('user_id', currentUser.id).eq('app_id', SB_APP_ID).maybeSingle().then(function(dbResult) {
-          if (dbResult.data && dbResult.data.data) {
-            appData = dbResult.data.data;
-            if (currentView === 'apiary-list') renderApiaryList();
-            else if (currentView === 'hive-list') renderHiveList();
-            else if (currentView === 'hive-visits') renderHiveVisits();
-            else if (currentView === 'account') renderAccountPage();
-          }
-        }).catch(function(e) { console.log('Background sync failed:', e); });
+          if (dbResult.data && dbResult.data.data) { appData = dbResult.data.data; render(); }
+        }).catch(function(e){ console.log('sync failed', e); });
       }
-    }).catch(function(e){ console.log('Session check failed:', e); });
+    }).catch(function(e){ console.log('session check failed', e); });
 
     async function showApp() {
       document.getElementById('authScreen').style.display = 'none';
-      document.getElementById('resetScreen').style.display = 'none';
       document.getElementById('app').style.display = 'block';
       document.getElementById('voiceBtn').style.display = 'flex';
-      if (!currentUser) {
-        var userResult = await supabase.auth.getUser();
-        currentUser = userResult.data.user;
-      }
+      if (!currentUser) { var u = await supabase.auth.getUser(); currentUser = u.data.user; }
       if (currentUser && appData.apiaries.length === 0) {
-        try {
-          var dbResult = await supabase.from('user_data').select('data').eq('user_id', currentUser.id).eq('app_id', SB_APP_ID).maybeSingle();
-          if (dbResult.data && dbResult.data.data) appData = dbResult.data.data;
-        } catch (err) { console.error(err); }
+        try { var dbResult = await supabase.from('user_data').select('data').eq('user_id', currentUser.id).eq('app_id', SB_APP_ID).maybeSingle(); if (dbResult.data && dbResult.data.data) appData = dbResult.data.data; } catch(e){}
       }
       render();
     }
 
     async function saveData(data) {
       appData = data;
-      if (currentUser) {
-        await supabase.from('user_data').upsert({
-          user_id: currentUser.id,
-          app_id: SB_APP_ID,
-          data: data,
-          updated_at: new Date().toISOString()
-        }, { onConflict: 'user_id,app_id' });
-      }
+      if (currentUser) await supabase.from('user_data').upsert({ user_id: currentUser.id, app_id: SB_APP_ID, data: data, updated_at: new Date().toISOString() }, { onConflict: 'user_id,app_id' });
     }
 
+    // --- ACCOUNT PAGE (same as VespaTimer profile) ---
     async function renderAccountPage() {
       var appEl = document.getElementById('app');
       var userId = currentUser ? currentUser.id : 'Unknown';
       var html = '<button class="back-link" id="backToApiariesFromAccount">← ' + t('backToApiaries') + '</button>';
-      html += '<div class="app-header"><h1>' + t('account') + '</h1></div>';
+      html += '<div class="app-header"><h1>' + t('account_title') + '</h1></div>';
       html += '<div class="form-panel" style="text-align: center; margin-top: 2rem;">';
       html += '<p style="font-size: 0.85rem; color: #7a6a58; margin-bottom: 0.5rem;">' + t('userId') + '</p>';
       html += '<p style="font-family: monospace; background: #f0e4d4; padding: 0.5rem; border-radius: 10px; margin-bottom: 2rem; word-break: break-all;">' + userId + '</p>';
       html += '<button id="enableBiometricsBtn" class="outline" style="width: 100%; margin-bottom: 1rem;">🔐 ' + t('enableBiometrics') + '</button>';
-      html += '<button id="logoutBtn" class="danger" style="width: 100%;">' + t('logout') + '</button>';
+      html += '<button id="changeEmailBtn" class="outline" style="width: 100%; margin-bottom: 0.7rem;">✉️ ' + t('account_change_email') + '</button>';
+      html += '<button id="changePasswordBtn" class="outline" style="width: 100%; margin-bottom: 0.7rem;">🔑 ' + t('account_change_password') + '</button>';
+      html += '<button id="setupTotpBtn" class="outline" style="width: 100%; margin-bottom: 0.7rem;">' + t('totp_setup_btn') + '</button>';
+      html += '<button id="deleteAccountBtn" class="danger" style="width: 100%; margin-bottom: 0.7rem;">🗑️ ' + t('deleteAccount') + '</button>';
+      html += '<button id="logoutBtn" class="danger" style="width: 100%;">' + t('account_sign_out') + '</button>';
       html += '</div>';
       appEl.innerHTML = html;
       document.getElementById('backToApiariesFromAccount').onclick = function() { currentView = 'apiary-list'; render(); };
-      document.getElementById('enableBiometricsBtn').onclick = async function() {
-        try { var result = await supabase.auth.registerPasskey(); if (result.error) throw result.error; nativeAlert(t('biometricEnabled')); }
-        catch (err) { nativeAlert("Error: " + err.message); }
+      document.getElementById('enableBiometricsBtn').onclick = async function() { try { var r = await supabase.auth.registerPasskey(); if (r.error) throw r.error; nativeAlert(t('biometricEnabled')); } catch(e) { nativeAlert("Error: " + e.message); } };
+      document.getElementById('changeEmailBtn').onclick = async function() { var e = prompt("Nouvel e-mail :", currentUser ? currentUser.email : ""); if (!e) return; try { var r = await supabase.auth.updateUser({ email: e.trim() }); if (r.error) throw r.error; nativeAlert(t('account_email_sent')); } catch(err) { nativeAlert("Error: " + err.message); } };
+      document.getElementById('changePasswordBtn').onclick = async function() { var p = prompt("Nouveau mot de passe (min. 6) :"); if (!p) return; if (p.length < 6) { nativeAlert("Trop court."); return; } try { var r = await supabase.auth.updateUser({ password: p }); if (r.error) throw r.error; nativeAlert(t('account_password_changed')); } catch(err) { nativeAlert("Error: " + err.message); } };
+      document.getElementById('setupTotpBtn').onclick = async function() {
+        try {
+          var res = await supabase.functions.invoke('setup-totp', { body: {} });
+          if (res.error) throw res.error;
+          var data = res.data;
+          var qr = qrcode(0, 'M'); qr.addData(data.otpauth); qr.make();
+          var moduleCount = qr.getModuleCount(); var cellSize = 6; var size = moduleCount * cellSize;
+          var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '">';
+          for (var row = 0; row < moduleCount; row++) for (var col = 0; col < moduleCount; col++) { if (qr.isDark(row, col)) svg += '<rect x="' + (col * cellSize) + '" y="' + (row * cellSize) + '" width="' + cellSize + '" height="' + cellSize + '" fill="#000"/>'; }
+          svg += '</svg>';
+          var html = '<div style="text-align:center;">' +
+            '<p>' + t('totp_scan_qr') + '</p>' +
+            '<div class="totp-qr">' + svg + '</div>' +
+            '<p style="font-size:0.8rem;color:#888;">' + t('totp_secret') + ' <code>' + data.secret + '</code></p>' +
+            '<input type="text" id="totpConfirmInput" placeholder="' + t('totp_code_placeholder') + '" maxlength="6" style="width:100%;padding:12px;border-radius:12px;border:2px solid #ddd;font-size:1.2rem;text-align:center;margin-top:10px;">' +
+            '<button class="primary" onclick="doConfirmTotpSetup(\'' + data.secret + '\')" style="width:100%;padding:12px;margin-top:10px;border-radius:25px;">' + t('totp_validate') + '</button>' +
+          '</div>';
+          var ov = document.createElement('div'); ov.className = 'custom-alert-overlay'; ov.style.display = 'flex'; ov.id = 'totpSetupOverlay';
+          ov.innerHTML = '<div class="custom-alert">' + html + '</div>'; document.body.appendChild(ov);
+        } catch(e) { nativeAlert(t('totp_setup_error') + (e.message || "impossible")); }
+      };
+      document.getElementById('deleteAccountBtn').onclick = async function() {
+        if (!confirm(t('confirmDeleteAccount'))) return;
+        try { await supabase.from('user_data').delete().eq('user_id', currentUser.id); var r = await supabase.functions.invoke('delete-account', { body: {} }); if (r.error) throw r.error; await supabase.auth.signOut(); currentUser = null; nativeAlert(t('account_deleted')); } catch(e) { nativeAlert("Error: " + e.message); }
       };
       document.getElementById('logoutBtn').onclick = async function() { await supabase.auth.signOut(); };
     }
 
-    // --- MODALS & HELPERS ---
+    async function doConfirmTotpSetup(secret) {
+      var code = document.getElementById('totpConfirmInput').value.trim();
+      if (!/^\d{6}$/.test(code)) { nativeAlert(t('totp_invalid_code')); return; }
+      try { var r = await supabase.functions.invoke('confirm-totp', { body: { secret: secret, code: code } }); if (r.error) throw r.error; var ov = document.getElementById('totpSetupOverlay'); if (ov) ov.remove(); nativeAlert(t('totp_enabled')); }
+      catch(e) { nativeAlert(t('totp_setup_error') + (e.message || "invalide")); }
+    }
+
+    // ===== MODALS & HELPERS =====
     var modalEl = document.getElementById('modal'); var modalBackdrop = document.getElementById('modalBackdrop'); var modalTitleEl = document.getElementById('modalTitle'); var modalBodyEl = document.getElementById('modalBody'); var modalActionsEl = document.getElementById('modalActions'); var modalResolver = null;
     function openModal(options) { return new Promise(function(resolve) { modalTitleEl.textContent = options.title || ''; modalBodyEl.textContent = options.body || ''; modalActionsEl.innerHTML = ''; options.actions.forEach(function(action) { var btn = document.createElement('button'); btn.textContent = action.label; if (action.primary) btn.className = 'primary'; else if (action.danger) btn.className = 'danger'; else btn.className = 'outline'; btn.addEventListener('click', function() { var result = action.value; modalEl.classList.remove('visible'); modalBackdrop.classList.remove('visible'); modalActionsEl.innerHTML = ''; modalResolver = null; resolve(result); }); modalActionsEl.appendChild(btn); }); modalResolver = resolve; modalBackdrop.classList.add('visible'); modalEl.classList.add('visible'); }); }
     function nativeAlert(message, title) { return openModal({ title: title || t('alertTitle'), body: message, actions: [{ label: t('ok'), primary: true, value: true }] }); }
@@ -373,13 +341,13 @@
     var queenColors = [ { value: 'blue', labelKey: 'queenColorBlue' }, { value: 'white', labelKey: 'queenColorWhite' }, { value: 'yellow', labelKey: 'queenColorYellow' }, { value: 'red', labelKey: 'queenColorRed' }, { value: 'green', labelKey: 'queenColorGreen' } ];
     function renderLangSelector() { return '<div class="lang-selector">' + ['en','fr','de','it','rm'].map(function(l) { return '<button class="lang-btn ' + (currentLang === l ? 'active' : '') + '" data-lang="' + l + '">' + l.toUpperCase() + '</button>'; }).join('') + '</div>'; }
     function attachLangListeners() { document.querySelectorAll('.lang-btn').forEach(function(btn) { btn.addEventListener('click', function() { currentLang = btn.dataset.lang; localStorage.setItem('vespacaution_lang', currentLang); render(); }); }); }
-
     var appEl = document.getElementById('app');
 
+    // --- APIARY LIST ---
     function renderApiaryList() {
       var apiaries = appData.apiaries; var anySwarmAlert = apiaries.some(function(a) { return apiaryHasSwarmAlert(a); });
-      var html = '<button class="account-btn" id="accountBtn">👤 ' + t('account') + '</button>';
-      html += '<div class="app-header"><h1>🐝 ' + t('appName') + ' <small>v1.3 · ' + t('apiaryTracker') + '</small></h1>' + renderLangSelector() + '</div>';
+      var html = '<button class="account-btn" id="accountBtn">👤 ' + t('account_title') + '</button>';
+      html += '<div class="app-header"><h1>🐝 AlvearCheck <small>v1.3 · ' + t('apiaryTracker') + '</small></h1>' + renderLangSelector() + '</div>';
       html += (anySwarmAlert ? '<div style="background:#f5d9b0;color:#8a5c00;padding:0.6rem 1rem;border-radius:1rem;margin-bottom:1rem;font-weight:500;display:flex;align-items:center;gap:0.5rem;">' + t('swarmAlertActive') + '</div>' : '');
       html += '<div class="subhead">' + t('manageApiaries') + '</div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:0.5rem;"><span style="font-weight:500;color:#7a6a58;">' + apiaries.length + ' ' + (apiaries.length !== 1 ? t('apiaries') : t('apiary')) + '</span><div style="display:flex;gap:0.5rem;flex-wrap:wrap;"><button class="outline" id="exportCsvBtn">' + t('exportCSV') + '</button><button class="primary" id="addApiaryBtn">' + t('addApiary') + '</button></div></div>';
       if (apiaries.length === 0) { html += '<div class="empty-state">' + t('noApiaries') + '</div>'; }
@@ -472,12 +440,7 @@
     function downloadCSV(csv, filename) { var blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }); var url = URL.createObjectURL(blob); var a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url); }
 
     // --- AI VOICE ---
-    var mediaRecorder = null;
-    var audioChunks = [];
-    var isRecording = false;
-    var audioContext = null;
-    var analyser = null;
-    var streamRef = null;
+    var mediaRecorder=null,audioChunks=[],isRecording=false,audioContext=null,analyser=null,streamRef=null;
     function showVoiceStatus(msg, time) { if (!time) time = 5000; var el = document.getElementById('voiceStatus'); el.textContent = msg; el.classList.add('visible'); clearTimeout(el._timeout); el._timeout = setTimeout(function() { el.classList.remove('visible'); }, time); }
     async function startHandsFreeDictation() { var btn = document.getElementById('voiceBtn'); if (isRecording) { stopDictation(); btn.classList.remove('active'); showVoiceStatus("Dictation stopped."); return; } btn.classList.add('active'); showVoiceStatus("🎙️ Listening... Speak now."); try { streamRef = await navigator.mediaDevices.getUserMedia({ audio: true }); audioContext = new (window.AudioContext || window.webkitAudioContext)(); var source = audioContext.createMediaStreamSource(streamRef); analyser = audioContext.createAnalyser(); analyser.fftSize = 512; source.connect(analyser); startRecordingChunk(); } catch (err) { nativeAlert("Microphone access denied."); btn.classList.remove('active'); } }
     function startRecordingChunk() { if (!streamRef) return; mediaRecorder = new MediaRecorder(streamRef); audioChunks = []; mediaRecorder.ondataavailable = function(e) { if (e.data.size > 0) audioChunks.push(e.data); }; mediaRecorder.onstop = async function() { var audioBlob = new Blob(audioChunks, { type: 'audio/webm' }); if (audioBlob.size > 1000) await processDictation(audioBlob); if (isRecording) startRecordingChunk(); }; mediaRecorder.start(); isRecording = true; monitorSilence(); }
@@ -486,22 +449,14 @@
     async function processDictation(audioBlob) { showVoiceStatus("🧠 Transcribing..."); try { var formData = new FormData(); formData.append('file', audioBlob, 'audio.webm'); var langCode = currentLang === 'fr' ? 'fr' : currentLang === 'de' ? 'de' : currentLang === 'it' ? 'it' : 'en'; formData.append('language', langCode); var sttResponse = await fetch(SUPABASE_URL + '/functions/v1/groq-ai', { method: 'POST', headers: { 'Authorization': 'Bearer ' + SUPABASE_KEY }, body: formData }); if (!sttResponse.ok) throw new Error("STT API failed"); var sttResult = await sttResponse.json(); var transcript = sttResult.text; if (!transcript || transcript.trim().length < 3) { showVoiceStatus("🎙️ Listening... (didn't catch that)"); return; } showVoiceStatus('📝 "' + transcript + '"', 4000); await new Promise(function(r) { return setTimeout(r, 600); }); await screenReaderAI(transcript); } catch (err) { showVoiceStatus("⚠️ AI Error: " + err.message); } }
     async function screenReaderAI(transcript) { var text = transcript.toLowerCase(); if (text.includes('ouvre') || text.includes('ouvrir') || text.includes('open')) { if (currentView === 'apiary-list') { var apiary = appData.apiaries.find(function(a) { return text.includes(a.name.toLowerCase()); }); if (apiary) { activeApiaryId = apiary.id; currentView = 'hive-list'; render(); showVoiceStatus("✅ Rucher ouvert : " + apiary.name); return; } } if (currentView === 'hive-list' && activeApiaryId) { var currentApiary = findApiary(activeApiaryId); var hive = currentApiary.hives.find(function(h) { return text.includes(h.name.toLowerCase()); }); if (hive) { activeHiveId = hive.id; editHiveData = { name: hive.name, maleFrames: hive.maleFrames || '', honeyFrames: hive.honeyFrames || '', broodFrames: hive.broodFrames || '', swarmRisk: hive.swarmRisk, queenColor: hive.queenColor, varroaCount: hive.varroaCount || '', remarks: hive.remarks || '' }; currentView = 'edit-hive'; render(); showVoiceStatus("✅ Ruche ouverte : " + hive.name); return; } } } var actionMap = { 'enregistr': 'saveHiveBtn', 'sauvegard': 'saveHiveBtn', 'valide': 'saveHiveBtn', 'annul': 'cancelHiveBtn', 'retour': 'backToApiaries', 'revenir': 'backToApiaries', 'visite': 'visit-history-btn', 'modifi': 'edit-hive-btn', 'ajout': 'addHiveBtn', 'compte': 'accountBtn', 'déconnex': 'logoutBtn' }; var foundId = null; for (var key in actionMap) { if (text.includes(key)) { foundId = actionMap[key]; break; } } if (foundId) { if (foundId === 'visit-history-btn' && activeHiveId) { var btn = document.querySelector('.visit-history-btn[data-hive-id="' + activeHiveId + '"]'); if (btn) { btn.click(); showVoiceStatus("✅ Visites ouvertes"); return; } } if (foundId === 'edit-hive-btn' && activeHiveId) { var btn2 = document.querySelector('.edit-hive-btn[data-hive-id="' + activeHiveId + '"]'); if (btn2) { btn2.click(); showVoiceStatus("✅ Modification ouverte"); return; } } var btn3 = document.getElementById(foundId); if (btn3) { btn3.click(); showVoiceStatus("✅ Clic : " + foundId); return; } } showVoiceStatus("🤖 Analyse des données..."); var formFields = []; document.querySelectorAll('.field').forEach(function(field) { var labelEl = field.querySelector('label'); var label = labelEl ? labelEl.textContent.trim() : null; var input = field.querySelector('input, select, textarea'); if (label && input) formFields.push('Field: "' + label + '" (ID: ' + input.id + ')'); }); if (formFields.length === 0) { showVoiceStatus("⚠️ Aucun champ à remplir ici."); return; } var systemPrompt = 'Available Fields:\n' + formFields.join('\n') + '\n\nUser said: "' + transcript + '"\n\nYou must return a JSON object like this: { "action": "fill_form", "data": { "field_id": "value" } }.\nOnly include fields that the user actually mentioned. Do not invent data.'; try { var llmResponse = await fetch(SUPABASE_URL + '/functions/v1/groq-ai', { method: 'POST', headers: { 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'qwen/qwen3.8-27b', messages: [ { role: 'system', content: 'You are a JSON API. Output ONLY valid JSON.' }, { role: 'user', content: systemPrompt } ], temperature: 0.0, response_format: { type: 'json_object' } }) }); if (!llmResponse.ok) { var errData = await llmResponse.json(); var errMsg = errData.error ? errData.error.message : "Erreur serveur"; showVoiceStatus("⚠️ " + errMsg); return; } var llmResult = await llmResponse.json(); if (!llmResult.choices || !llmResult.choices[0] || !llmResult.choices[0].message) { showVoiceStatus("⚠️ Réponse IA invalide. Réessayez."); return; } var rawContent = llmResult.choices[0].message.content; rawContent = rawContent.replace(/```json/g, '').replace(/```/g, '').trim(); var firstBrace = rawContent.indexOf('{'); var lastBrace = rawContent.lastIndexOf('}'); if (firstBrace !== -1 && lastBrace !== -1) rawContent = rawContent.substring(firstBrace, lastBrace + 1); var parsed = JSON.parse(rawContent); if (parsed.action === "fill_form" && parsed.data) { await executeAIAction(parsed); } else { showVoiceStatus("⚠️ Je n'ai pas compris les données."); } } catch (err) { console.error(err); showVoiceStatus("⚠️ Erreur : " + err.message); } }
     async function executeAIAction(data) { if (data.action === "click" && data.id) { var btn = document.getElementById(data.id); if (btn) { btn.click(); showVoiceStatus("✅ Clicked: " + data.id, 3000); } else { showVoiceStatus("⚠️ Button not found: " + data.id); } return; } if (data.action === "navigate" && data.target === "hive") { if (data.apiary_name) { var apiary = appData.apiaries.find(function(a) { return a.name.toLowerCase().includes(data.apiary_name.toLowerCase()); }); if (apiary) { activeApiaryId = apiary.id; currentView = 'hive-list'; render(); await new Promise(function(r) { return setTimeout(r, 400); }); } else { showVoiceStatus("⚠️ Apiary not found"); return; } } if (data.hive_name && activeApiaryId) { var apiary2 = findApiary(activeApiaryId); var hive = apiary2.hives.find(function(h) { return h.name.toLowerCase().includes(data.hive_name.toLowerCase()); }); if (hive) { activeHiveId = hive.id; editHiveData = { name: hive.name, maleFrames: hive.maleFrames || '', honeyFrames: hive.honeyFrames || '', broodFrames: hive.broodFrames || '', swarmRisk: hive.swarmRisk, queenColor: hive.queenColor, varroaCount: hive.varroaCount || '', remarks: hive.remarks || '' }; currentView = 'edit-hive'; render(); showVoiceStatus("✅ Opened " + hive.name); } else { showVoiceStatus("⚠️ Hive not found"); return; } } return; } if (data.action === "navigate") { if (data.target === "add_apiary") { currentView = 'add-apiary'; editApiaryData = { name: '', orientation: '', coordinates: '' }; render(); return; } if (data.target === "add_hive") { if (!activeApiaryId) { showVoiceStatus("⚠️ Open an apiary first"); return; } currentView = 'add-hive'; editHiveData = { name: '', maleFrames: '', honeyFrames: '', broodFrames: '', swarmRisk: false, queenColor: 'blue', varroaCount: '', remarks: '' }; render(); return; } if (data.target === "go_back") { if (currentView === 'hive-visits') { currentView = 'hive-list'; activeHiveId = null; } else { currentView = 'apiary-list'; activeApiaryId = null; } render(); return; } if (data.target === "save") { var btn = document.getElementById('saveHiveBtn') || document.getElementById('saveApiaryBtn'); if (btn) { btn.click(); showVoiceStatus("✅ Saved"); } else { showVoiceStatus("⚠️ No form to save"); } return; } } if (data.action === "fill_form" && data.data) { showVoiceStatus('✅ Filled: ' + Object.keys(data.data).length + ' fields', 4000); setTimeout(function() { for (var _i = 0, _a = Object.entries(data.data); _i < _a.length; _i++) { var _b = _a[_i], id = _b[0], val = _b[1]; var el = document.getElementById(id); if (el && val != null && val !== '') { if (el.type === 'checkbox') el.checked = Boolean(val); else if (el.tagName === 'SELECT') { for (var _j = 0, _c = el.options; _j < _c.length; _j++) { var opt = _c[_j]; if (opt.value.toLowerCase() === String(val).toLowerCase() || opt.text.toLowerCase() === String(val).toLowerCase()) { el.value = opt.value; break; } } } else el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } } }, 100); } }
-    var voiceBtnEl = document.getElementById('voiceBtn');
-    if (voiceBtnEl) { voiceBtnEl.onclick = startHandsFreeDictation; voiceBtnEl.title = "AI Dictaphone"; }
+    var voiceBtnEl = document.getElementById('voiceBtn'); if (voiceBtnEl) { voiceBtnEl.onclick = startHandsFreeDictation; voiceBtnEl.title = "AI Dictaphone"; }
 
     // --- PWA ---
     if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW registration failed', err)); }); }
     let deferredPrompt;
     const installBtn = document.getElementById('installPwaBtn');
     window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; if (installBtn) installBtn.style.display = 'block'; });
-    if (installBtn) {
-      installBtn.onclick = async () => {
-        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-        if (isIOS) { nativeAlert("Pour installer l'application sur iPhone :\n\n1. Appuyez sur l'icône 'Partager' en bas de Safari.\n2. Faites défiler et sélectionnez 'Sur l'écran d'accueil'.\n3. Appuyez sur 'Ajouter'.", "Installer sur iOS"); return; }
-        if (deferredPrompt) { deferredPrompt.prompt(); const { outcome } = await deferredPrompt.userChoice; if (outcome === 'accepted') { installBtn.style.display = 'none'; } deferredPrompt = null; }
-        else { nativeAlert("Pour installer l'application sur Android :\n\n1. Appuyez sur les 3 points en haut à droite de Chrome.\n2. Sélectionnez 'Installer l'application' ou 'Ajouter à l'écran d'accueil'.", "Installer sur Android"); }
-      };
-    }
+    if (installBtn) { installBtn.onclick = async () => { const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream; if (isIOS) { nativeAlert("Pour installer l'application sur iPhone :\n\n1. Appuyez sur l'icône 'Partager' en bas de Safari.\n2. Faites défiler et sélectionnez 'Sur l'écran d'accueil'.\n3. Appuyez sur 'Ajouter'.", "Installer sur iOS"); return; } if (deferredPrompt) { deferredPrompt.prompt(); const { outcome } = await deferredPrompt.userChoice; if (outcome === 'accepted') { installBtn.style.display = 'none'; } deferredPrompt = null; } else { nativeAlert("Pour installer l'application sur Android :\n\n1. Appuyez sur les 3 points en haut à droite de Chrome.\n2. Sélectionnez 'Installer l'application' ou 'Ajouter à l'écran d'accueil'.", "Installer sur Android"); } }; }
     window.addEventListener('appinstalled', () => { if (installBtn) installBtn.style.display = 'none'; });
 
     function render() {
