@@ -476,23 +476,48 @@
       catch (err) { msg.innerText = "Error: " + err.message; msg.style.color = "red"; }
     };
 
-    // --- AUTH STATE ---
-    supabase.auth.onAuthStateChange(function(event, session) {
-      if (session && session.user) { currentUser = session.user; if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') showApp(); }
-      else if (event === 'SIGNED_OUT') { currentUser = null; appData = { apiaries: [] }; document.getElementById('app').style.display = 'none'; document.getElementById('voiceBtn').style.display = 'none'; document.getElementById('authScreen').style.display = 'block'; if (typeof render === 'function') render(); }
-    });
+   // --- AUTH STATE ---
+supabase.auth.onAuthStateChange(function(event, session) {
+  if (session && session.user) {
+    currentUser = session.user;
+    if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') {
+      showApp();
+    }
+  } else if (event === 'SIGNED_OUT' || event === 'INITIAL_SESSION') {
+    currentUser = null;
+    appData = { apiaries: [] };
+    document.getElementById('app').style.display = 'none';
+    document.getElementById('voiceBtn').style.display = 'none';
+    document.getElementById('authScreen').style.display = 'block';
+    document.getElementById('accountModal').style.display = 'none';
+  }
+});
 
-    // --- SESSION + SYNC ---
-    supabase.auth.getSession().then(function(res) {
-      if (res && res.data && res.data.session && res.data.session.user) {
-        currentUser = res.data.session.user;
-        showApp();
-        supabase.from('user_data').select('data').eq('user_id', currentUser.id).eq('app_id', SB_APP_ID).maybeSingle().then(function(dbResult) {
-          if (dbResult.data && dbResult.data.data) { appData = dbResult.data.data; render(); }
-        }).catch(function(e){ console.log('sync failed', e); });
-      }
-    }).catch(function(e){ console.log('session check failed', e); });
-
+// --- INITIAL LOAD ---
+supabase.auth.getSession().then(function(res) {
+  if (res && res.data && res.data.session && res.data.session.user) {
+    currentUser = res.data.session.user;
+    showApp();
+    supabase.from('user_data').select('data')
+      .eq('user_id', currentUser.id)
+      .eq('app_id', SB_APP_ID)
+      .maybeSingle()
+      .then(function(dbResult) {
+        if (dbResult.data && dbResult.data.data) {
+          appData = dbResult.data.data;
+          render();
+        }
+      }).catch(function(e){ console.log('sync failed', e); });
+  } else {
+    // No session → show the auth screen (this was missing)
+    document.getElementById('authScreen').style.display = 'block';
+    document.getElementById('app').style.display = 'none';
+    document.getElementById('voiceBtn').style.display = 'none';
+  }
+}).catch(function(e){
+  console.log('session check failed', e);
+  document.getElementById('authScreen').style.display = 'block';
+});
     async function showApp() {
       document.getElementById('authScreen').style.display = 'none';
       document.getElementById('accountModal').style.display = 'none';
