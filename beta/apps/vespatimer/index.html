@@ -1397,43 +1397,149 @@ async function doDeleteAccount() {
   });
 }
 
+var _pendingTotpSecret = null;
+
 async function doSetupTotp() {
   if (!sbClient || !currentUser) return;
   try {
     var res = await sbClient.functions.invoke('setup-totp', { body: {} });
     if (res.error) throw res.error;
     var data = res.data;
+    _pendingTotpSecret = data.secret;
+
     var qr = qrcode(0, 'M'); qr.addData(data.otpauth); qr.make();
-    var moduleCount = qr.getModuleCount();
-    var cellSize = 6; var size = moduleCount * cellSize;
-    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '">';
-    for (var row = 0; row < moduleCount; row++) for (var col = 0; col < moduleCount; col++) {
-      if (qr.isDark(row, col)) svg += '<rect x="' + (col * cellSize) + '" y="' + (row * cellSize) + '" width="' + cellSize + '" height="' + cellSize + '" fill="#000"/>';
-    }
-    svg += '</svg>';
-    var html = '<div style="text-align:center;">' +
-      '<p>' + t('totp_scan_qr') + '</p>' +
-      '<div style="background:white;padding:10px;border-radius:12px;display:inline-block;margin:10px 0;">' + svg + '</div>' +
-      '<p style="font-size:0.8rem;color:#888;">' + t('totp_secret') + ' <code>' + data.secret + '</code></p>' +
-      '<input type="text" id="totpConfirmInput" placeholder="' + t('totp_code_placeholder') + '" maxlength="6" style="width:100%;padding:12px;border-radius:12px;border:2px solid var(--border);font-size:1.2rem;text-align:center;margin-top:10px;">' +
-      '<button class="btn-gold" onclick="doConfirmTotpSetup(\'' + data.secret + '\')" style="width:100%;padding:12px;margin-top:10px;border-radius:25px;">' + t('totp_validate') + '</button>' +
-      '</div>';
+    var mc = qr.getModuleCount(); var cs = 6; var size = mc * cs;
+
     var ov = document.createElement('div');
     ov.className = 'custom-alert-overlay'; ov.style.display = 'flex'; ov.id = 'totpSetupOverlay';
-    ov.innerHTML = '<div class="custom-alert">' + html + '</div>';
+
+    var box = document.createElement('div');
+    box.className = 'custom-alert';
+    box.style.maxWidth = '420px';
+
+    var h = document.createElement('h3');
+    h.style.cssText = 'color:var(--gold);margin-bottom:8px;';
+    h.textContent = t('totp_setup_btn');
+    box.appendChild(h);
+
+    var p1 = document.createElement('p');
+    p1.style.cssText = 'font-size:0.85rem;margin-bottom:8px;';
+    p1.textContent = t('totp_scan_qr');
+    box.appendChild(p1);
+
+    var svgNS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('width', size);
+    svg.setAttribute('height', size);
+    svg.setAttribute('viewBox', '0 0 ' + size + ' ' + size);
+    for (var r = 0; r < mc; r++) for (var c = 0; c < mc; c++) {
+      if (qr.isDark(r, c)) {
+        var rc = document.createElementNS(svgNS, 'rect');
+        rc.setAttribute('x', c * cs); rc.setAttribute('y', r * cs);
+        rc.setAttribute('width', cs); rc.setAttribute('height', cs);
+        rc.setAttribute('fill', '#000');
+        svg.appendChild(rc);
+      }
+    }
+    var qrWrap = document.createElement('div');
+    qrWrap.style.cssText = 'background:white;padding:10px;border-radius:12px;display:inline-block;margin:6px 0;';
+    qrWrap.appendChild(svg);
+    box.appendChild(qrWrap);
+
+    // Secret + copie
+    var secretLabel = document.createElement('p');
+    secretLabel.style.cssText = 'font-size:0.8rem;color:#888;margin-top:6px;';
+    secretLabel.textContent = t('totp_secret');
+    box.appendChild(secretLabel);
+
+    var secretBox = document.createElement('div');
+    secretBox.style.cssText = 'display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:8px;flex-wrap:wrap;';
+    var codeEl = document.createElement('code');
+    codeEl.id = 'totpSecretCode';
+    codeEl.style.cssText = 'background:var(--bg);border:1px solid var(--border);padding:6px 10px;border-radius:8px;font-size:0.95rem;letter-spacing:1px;user-select:all;-webkit-user-select:all;';
+    codeEl.textContent = data.secret;
+    var copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'btn-sm';
+    copyBtn.textContent = '📋 ' + t('copy_coords');
+    copyBtn.style.cssText = 'padding:6px 12px;border-radius:12px;border:1px solid var(--border);background:var(--bg);color:var(--text);cursor:pointer;';
+    copyBtn.addEventListener('click', function () {
+      var txt = data.secret;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function(){ showToast('📋 ' + txt); }).catch(function(){ fallbackCopy(txt); });
+      } else fallbackCopy(txt);
+    });
+    secretBox.appendChild(codeEl);
+    secretBox.appendChild(copyBtn);
+    box.appendChild(secretBox);
+
+    // URI otpauth copiable (utile pour saisie manuelle)
+    var uriLabel = document.createElement('p');
+    uriLabel.style.cssText = 'font-size:0.75rem;color:#888;margin-top:4px;';
+    uriLabel.textContent = 'otpauth://';
+    box.appendChild(uriLabel);
+    var uriBox = document.createElement('div');
+    uriBox.style.cssText = 'display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:8px;';
+    var uriEl = document.createElement('code');
+    uriEl.style.cssText = 'background:var(--bg);border:1px solid var(--border);padding:4px 8px;border-radius:8px;font-size:0.7rem;word-break:break-all;user-select:all;-webkit-user-select:all;max-height:60px;overflow:auto;';
+    uriEl.textContent = data.otpauth;
+    var copyUri = document.createElement('button');
+    copyUri.type = 'button';
+    copyUri.className = 'btn-sm';
+    copyUri.textContent = '📋';
+    copyUri.style.cssText = 'padding:6px 10px;border-radius:12px;border:1px solid var(--border);background:var(--bg);color:var(--text);cursor:pointer;';
+    copyUri.addEventListener('click', function () {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(data.otpauth).then(function(){ showToast('📋 otpauth'); }).catch(function(){ fallbackCopy(data.otpauth); });
+      } else fallbackCopy(data.otpauth);
+    });
+    uriBox.appendChild(uriEl);
+    uriBox.appendChild(copyUri);
+    box.appendChild(uriBox);
+
+    // Code 6 chiffres
+    var inp = document.createElement('input');
+    inp.type = 'text'; inp.id = 'totpConfirmInput';
+    inp.placeholder = t('totp_code_placeholder');
+    inp.maxLength = 6; inp.inputMode = 'numeric';
+    inp.style.cssText = 'width:100%;padding:12px;border-radius:12px;border:2px solid var(--border);font-size:1.2rem;text-align:center;margin-top:10px;';
+    box.appendChild(inp);
+
+    var valBtn = document.createElement('button');
+    valBtn.className = 'btn-gold';
+    valBtn.style.cssText = 'width:100%;padding:12px;margin-top:10px;border-radius:25px;';
+    valBtn.textContent = t('totp_validate');
+    valBtn.addEventListener('click', doConfirmTotpSetup);
+    box.appendChild(valBtn);
+
+    ov.appendChild(box);
     document.body.appendChild(ov);
-  } catch(e) { showAlert(t('totp_setup_error') + (e.message || "impossible"), "❌"); }
+    inp.focus();
+  } catch(e) { showAlert(t('totp_setup_error') + (e.message || 'impossible'), '❌'); }
 }
-async function doConfirmTotpSetup(secret) {
-  var code = document.getElementById('totpConfirmInput').value.trim();
-  if (!/^\d{6}$/.test(code)) { showAlert(t('totp_invalid_code'), "⚠️"); return; }
+
+async function doConfirmTotpSetup() {
+  var secret = _pendingTotpSecret;
+  var input = document.getElementById('totpConfirmInput');
+  var code = input ? input.value.trim() : '';
+  if (!/^\d{6}$/.test(code)) { showAlert(t('totp_invalid_code'), '⚠️'); return; }
+  if (!secret) { showAlert(t('totp_setup_error') + 'missing secret', '❌'); return; }
   try {
     var res = await sbClient.functions.invoke('confirm-totp', { body: { secret: secret, code: code } });
     if (res.error) throw res.error;
     var ov = document.getElementById('totpSetupOverlay'); if (ov) ov.remove();
+    _pendingTotpSecret = null;
     showToast(t('totp_enabled'));
     renderAccountState();
-  } catch(e) { showAlert(t('totp_setup_error') + (e.message || "invalide"), "❌"); }
+  } catch(e) { showAlert(t('totp_setup_error') + (e.message || 'invalide'), '❌'); }
+}
+
+function fallbackCopy(txt) {
+  var ta = document.createElement('textarea');
+  ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); showToast('📋 ' + txt); } catch(e) {}
+  document.body.removeChild(ta);
 }
 async function doDisableTotp() {
   if (!sbClient || !currentUser) return;
