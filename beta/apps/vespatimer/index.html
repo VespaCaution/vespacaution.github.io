@@ -125,7 +125,14 @@
             .btn-gold { background-color: var(--gold) !important; color: #121212 !important; }
             .btn-sm { background-color: var(--bg) !important; color: var(--text) !important; }
             .custom-alert-button { color: #121212 !important; }
-        }
+       }
+        .totp-qr-white {
+  background: #ffffff !important;
+  padding: 10px;
+  border-radius: 12px;
+  display: inline-block;
+  margin: 6px 0;
+}
     </style>
 </head>
 <body>
@@ -1455,10 +1462,10 @@ async function doSetupTotp() {
     box.appendChild(hint);
 
     // White background wrapper so QR stays scannable in dark mode
-    var qrWrap = document.createElement('div');
-    qrWrap.style.cssText = 'background:white;padding:10px;border-radius:12px;display:inline-block;margin:6px 0;';
-    qrWrap.appendChild(svg);
-    box.appendChild(qrWrap);
+var qrWrap = document.createElement('div');
+qrWrap.className = 'totp-qr-white';
+qrWrap.appendChild(svg);
+box.appendChild(qrWrap);
 
     // Secret label
     var secretLabel = document.createElement('p');
