@@ -124,7 +124,20 @@
       .voice-btn { background: #2a2a2a !important; color: #f0f0f0 !important; }
       .voice-btn.active { background: #c47b2e !important; color: #ffffff !important; }
       .custom-alert { background: #1e1e1e !important; color: #f0f0f0 !important; }
+   @media (prefers-color-scheme: dark) {
+  .account-modal div[style*="background:#f3ebdd"],
+  .account-modal div[style*="background: #f3ebdd"],
+  .account-modal div[style*="background: rgb(243, 235, 221)"] {
+    background-color: #2a2a2a !important;
+    border-color: #444 !important;
+    color: #f0f0f0 !important;
+  }
+}
     }
+    :root { --totp-bg: #f3ebdd; --totp-border: #ddd; }
+@media (prefers-color-scheme: dark) {
+  :root { --totp-bg: #2a2a2a; --totp-border: #444; }
+}
   </style>
 </head>
 <body>
@@ -423,7 +436,8 @@ async function doSetupTotp() {
 
     var secretLabel = document.createElement('p'); secretLabel.style.cssText = 'font-size:0.8rem;color:#888;margin-top:6px;'; secretLabel.textContent = t('totp_secret'); box.appendChild(secretLabel);
     var secretBox = document.createElement('div'); secretBox.style.cssText = 'display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:8px;flex-wrap:wrap;';
-    var codeEl = document.createElement('code'); codeEl.style.cssText = 'background:#f3ebdd;border:1px solid #ddd;padding:6px 10px;border-radius:8px;font-size:0.95rem;letter-spacing:1px;user-select:all;-webkit-user-select:all;'; codeEl.textContent = data.secret;
+    var codeEl = document.createElement('code');
+codeEl.style.cssText = 'background:var(--totp-bg,#f3ebdd);border:1px solid var(--totp-border,#ddd);padding:6px 10px;border-radius:8px;font-size:0.95rem;letter-spacing:1px;user-select:all;-webkit-user-select:all;'; codeEl.textContent = data.secret;
     var copyBtn = document.createElement('button'); copyBtn.type = 'button'; copyBtn.className = 'small outline'; copyBtn.textContent = '📋';
     copyBtn.addEventListener('click', function () {
       if (navigator.clipboard && navigator.clipboard.writeText) {
