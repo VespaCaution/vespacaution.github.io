@@ -1407,6 +1407,10 @@ async function doSetupTotp() {
     var data = res.data;
     _pendingTotpSecret = data.secret;
 
+    var qrWrap = document.createElement('div');
+qrWrap.style.cssText = 'background:white;padding:10px;border-radius:12px;display:inline-block;margin:6px 0;';
+qrWrap.appendChild(svg);
+box.appendChild(qrWrap);
     var qr = qrcode(0, 'M'); qr.addData(data.otpauth); qr.make();
     var mc = qr.getModuleCount(); var cs = 6; var size = mc * cs;
 
