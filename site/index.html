@@ -2275,12 +2275,44 @@ function installPWA(appUrl, manifestUrl) {
             }, 100);
         }
 
-        const getResourcesHtml = (type) => {
-            if (type === 'credits') {
-                return `<h1 class="page-title">${t('res_credits')}</h1><div class="app-content-box"><ul style="line-height:2; font-size:1.1rem;"><li><strong>${t('res_creator')}</strong> Ben Hupka</li><li><strong>${t('res_video')}</strong> Grégoire Hupka</li><li><strong>${t('res_code')}</strong> DeepSeek AI</li><li><strong>${t('res_base')}</strong> ${t('credit_sar')}</li><li><strong>${t('res_printables')}</strong> ${t('credit_files_in_file')}</li></ul></div>`;
-            }
-            return `<h1 class="page-title">${t('nav_links')}</h1><div class="app-content-box" style="margin-top:20px;"><a href="https://frelonasiatique.ch" target="_blank" class="resource-link"><strong>frelonasiatique.ch</strong><span>${t('link_frelon')}</span></a><a href="https://stopfrelons.ch" target="_blank" class="resource-link"><strong>stopfrelons.ch</strong><span>${t('link_stop')}</span></a><a href="https://abeilles.ch" target="_blank" class="resource-link"><strong>abeilles.ch</strong><span>${t('link_abeilles')}</span></a><a href="https://melizoe.ch" target="_blank" class="resource-link"><strong>melizoe.ch</strong><span>${t('link_melizoe')}</span></a></div>`;
-        };
+const getResourcesHtml = (type) => {
+  if (type === 'credits') {
+    return `
+      <h1 class="page-title">${t('res_credits')}</h1>
+      <div class="app-content-box">
+        <ul style="line-height:2; font-size:1.1rem;">
+          <li><strong>${t('res_creator')}</strong> Ben Hupka</li>
+          <li><strong>${t('res_video')}</strong> Grégoire Hupka</li>
+          <li><strong>${t('res_code')}</strong> DeepSeek AI</li>
+          <!-- <li><strong>${t('res_base')}</strong> ${t('credit_sar')}</li> -->
+          <li><strong>${t('res_printables')}</strong> ${t('credit_files_in_file')}</li>
+        </ul>
+      </div>
+    `;
+  }
+  return `
+    <h1 class="page-title">${t('nav_links')}</h1>
+    <div class="app-content-box" style="margin-top:20px;">
+      <a href="https://frelonasiatique.ch" target="_blank" class="resource-link">
+        <strong>frelonasiatique.ch</strong>
+        <span>${t('link_frelon')}</span>
+      </a>
+      <a href="https://stopfrelons.ch" target="_blank" class="resource-link">
+        <strong>stopfrelons.ch</strong>
+        <span>${t('link_stop')}</span>
+      </a>
+      <a href="https://abeilles.ch" target="_blank" class="resource-link">
+        <strong>abeilles.ch</strong>
+        <span>${t('link_abeilles')}</span>
+      </a>
+      <a href="https://melizoe.ch" target="_blank" class="resource-link">
+        <strong>melizoe.ch</strong>
+        <span>${t('link_melizoe')}</span>
+      </a>
+    </div>
+  `;
+};
+
 
         const getSupportHtml = () => `
     <h1 class="page-title">${t('support_title')}</h1>
