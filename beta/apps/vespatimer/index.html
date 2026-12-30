@@ -894,73 +894,103 @@ function closeExportReadyModal() {
 }
 function captureMapCanvas(callback) {
     if (!window.leafletImage) { callback(null); return; }
+
+    var finished = false;
+    var done = function(canvas) {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timeoutId);
+        callback(canvas);
+    };
+
+    // If leafletImage stalls, fail after 8s so exportPDF can restore the UI
+    var timeoutId = setTimeout(function() {
+        if (!finished) {
+            console.warn('captureMapCanvas timed out');
+            done(null);
+        }
+    }, 8000);
+
+    // Force tiles fresh before capture
+    try {
+        map.invalidateSize();
+        map.eachLayer(function(layer) {
+            if (layer instanceof L.TileLayer && layer.redraw) layer.redraw();
+        });
+    } catch(e) {}
+
     leafletImage(map, function(err, tileCanvas) {
-        if (err || !tileCanvas) { callback(null); return; }
-        var ctx = tileCanvas.getContext('2d');
-        var isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (err || !tileCanvas) { done(null); return; }
+        try {
+            var ctx = tileCanvas.getContext('2d');
+            var isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
 
-        // Pot -> nest dashed lines
-        for (var i = 0; i < hornets.length; i++) {
-            var h = hornets[i]; if (!h.flights.length) continue;
-            var c = h.color || COLORS[i % COLORS.length];
-            if (isDark && (c === '#1a1a1a' || c === '#000000')) c = '#ffffff';
-            var nd = getNestCoordsForHornet(h, surveyLocation); if (!nd) continue;
-            var potPt = map.latLngToContainerPoint([surveyLocation.lat, surveyLocation.lng]);
-            var nestPt = map.latLngToContainerPoint([nd.lat, nd.lng]);
-            ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.setLineDash([6, 6]); ctx.beginPath();
-            ctx.moveTo(potPt.x, potPt.y); ctx.lineTo(nestPt.x, nestPt.y); ctx.stroke(); ctx.setLineDash([]);
-        }
-
-        // Shapes — centered on the ESTIMATED NEST POINT
-        for (var j = 0; j < hornets.length; j++) {
-            var hj = hornets[j]; if (!hj.flights.length) continue;
-            var cj = hj.color || COLORS[j % COLORS.length];
-            if (isDark && (cj === '#1a1a1a' || cj === '#000000')) cj = '#ffffff';
-            var ndj = getNestCoordsForHornet(hj, surveyLocation); if (!ndj) continue;
-            var nestPtj = L.latLng(ndj.lat, ndj.lng);
-
-            var shapePts = nestShape === 'fan'
-                ? createFan(nestPtj, ndj.direction, ndj.distance)
-                : createOval(nestPtj, ndj.direction);
-
-            ctx.beginPath();
-            for (var k = 0; k < shapePts.length; k++) {
-                var p = map.latLngToContainerPoint(shapePts[k]);
-                if (k === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+            // Pot -> nest dashed lines
+            for (var i = 0; i < hornets.length; i++) {
+                var h = hornets[i]; if (!h.flights.length) continue;
+                var c = h.color || COLORS[i % COLORS.length];
+                if (isDark && (c === '#1a1a1a' || c === '#000000')) c = '#ffffff';
+                var nd = getNestCoordsForHornet(h, surveyLocation); if (!nd) continue;
+                var potPt = map.latLngToContainerPoint([surveyLocation.lat, surveyLocation.lng]);
+                var nestPt = map.latLngToContainerPoint([nd.lat, nd.lng]);
+                ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.setLineDash([6, 6]); ctx.beginPath();
+                ctx.moveTo(potPt.x, potPt.y); ctx.lineTo(nestPt.x, nestPt.y); ctx.stroke(); ctx.setLineDash([]);
             }
-            ctx.closePath();
-            ctx.fillStyle = cj + '26';
-            ctx.fill();
-            ctx.strokeStyle = cj;
-            ctx.lineWidth = 1.5;
-            ctx.setLineDash([4, 4]);
-            ctx.stroke();
-            ctx.setLineDash([]);
+
+            // Shapes — centered on the ESTIMATED NEST POINT
+            for (var j = 0; j < hornets.length; j++) {
+                var hj = hornets[j]; if (!hj.flights.length) continue;
+                var cj = hj.color || COLORS[j % COLORS.length];
+                if (isDark && (cj === '#1a1a1a' || cj === '#000000')) cj = '#ffffff';
+                var ndj = getNestCoordsForHornet(hj, surveyLocation); if (!ndj) continue;
+                var nestPtj = L.latLng(ndj.lat, ndj.lng);
+
+                var shapePts = nestShape === 'fan'
+                    ? createFan(nestPtj, ndj.direction, ndj.distance)
+                    : createOval(nestPtj, ndj.direction);
+
+                ctx.beginPath();
+                for (var k = 0; k < shapePts.length; k++) {
+                    var p = map.latLngToContainerPoint(shapePts[k]);
+                    if (k === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+                }
+                ctx.closePath();
+                ctx.fillStyle = cj + '26';
+                ctx.fill();
+                ctx.strokeStyle = cj;
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([4, 4]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            // Nest markers
+            for (var m = 0; m < hornets.length; m++) {
+                var hm = hornets[m]; if (!hm.flights.length) continue;
+                var cm = hm.color || COLORS[m % COLORS.length];
+                if (isDark && (cm === '#1a1a1a' || cm === '#000000')) cm = '#ffffff';
+                var ndm = getNestCoordsForHornet(hm, surveyLocation); if (!ndm) continue;
+                var nestPtm = map.latLngToContainerPoint([ndm.lat, ndm.lng]);
+                ctx.beginPath(); ctx.arc(nestPtm.x, nestPtm.y, 7, 0, Math.PI * 2);
+                ctx.fillStyle = cm; ctx.globalAlpha = 0.7; ctx.fill(); ctx.globalAlpha = 1;
+                ctx.strokeStyle = cm; ctx.lineWidth = 2; ctx.stroke();
+            }
+
+            // Pot marker
+            var potPt2 = map.latLngToContainerPoint([surveyLocation.lat, surveyLocation.lng]);
+            ctx.beginPath(); ctx.arc(potPt2.x, potPt2.y, 11, 0, Math.PI * 2);
+            ctx.fillStyle = '#d4a853'; ctx.fill();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke();
+            ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('🍯', potPt2.x, potPt2.y);
+
+            done(tileCanvas);
+        } catch(e) {
+            console.error('captureMapCanvas draw error', e);
+            done(null);
         }
-
-        // Nest markers
-        for (var m = 0; m < hornets.length; m++) {
-            var hm = hornets[m]; if (!hm.flights.length) continue;
-            var cm = hm.color || COLORS[m % COLORS.length];
-            if (isDark && (cm === '#1a1a1a' || cm === '#000000')) cm = '#ffffff';
-            var ndm = getNestCoordsForHornet(hm, surveyLocation); if (!ndm) continue;
-            var nestPtm = map.latLngToContainerPoint([ndm.lat, ndm.lng]);
-            ctx.beginPath(); ctx.arc(nestPtm.x, nestPtm.y, 7, 0, Math.PI * 2);
-            ctx.fillStyle = cm; ctx.globalAlpha = 0.7; ctx.fill(); ctx.globalAlpha = 1;
-            ctx.strokeStyle = cm; ctx.lineWidth = 2; ctx.stroke();
-        }
-
-        // Pot marker
-        var potPt2 = map.latLngToContainerPoint([surveyLocation.lat, surveyLocation.lng]);
-        ctx.beginPath(); ctx.arc(potPt2.x, potPt2.y, 11, 0, Math.PI * 2);
-        ctx.fillStyle = '#d4a853'; ctx.fill();
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke();
-        ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('🍯', potPt2.x, potPt2.y);
-
-        callback(tileCanvas);
     });
-                                     }
+}
 function exportJSON() { closeModal('exportModal'); var data = { version: '2.0', hornets: hornets, surveyLocation: surveyLocation, inspectorName: inspectorName, notes: notes, personalInfo: personalInfo }; var blob = new Blob([JSON.stringify(data)], { type: 'application/json' }); var filename = 'vespatimer_' + new Date().toISOString().slice(0, 10) + '.json'; showExportReadyModal(blob, filename, 'application/json'); }
 function exportHistory() { closeModal('exportModal'); var hist = getHist(); var blob = new Blob([JSON.stringify(hist, null, 2)], { type: 'application/json' }); var filename = 'vespatimer_history_' + new Date().toISOString().slice(0, 10) + '.json'; showExportReadyModal(blob, filename, 'application/json'); }
 function exportGPX() { closeModal('exportModal'); var g = '<?xml version="1.0"?><gpx version="1.1" creator="VespaTimer"><wpt lat="' + surveyLocation.lat + '" lon="' + surveyLocation.lng + '"><name>Pot</name></wpt>'; for (var i = 0; i < hornets.length; i++) { var h = hornets[i]; if (!h.flights.length) continue; var d = getDist(getAvg(h)); if (d <= 0) continue; var n = getNestCoords(h); if (n) g += '<wpt lat="' + n.lat.toFixed(6) + '" lon="' + n.lng.toFixed(6) + '"><name>' + h.name + '</name></wpt>'; } g += '</gpx>'; var blob = new Blob([g], { type: 'application/gpx+xml' }); var filename = 'vespatimer_' + new Date().toISOString().slice(0, 10) + '.gpx'; showExportReadyModal(blob, filename, 'application/gpx+xml'); }
@@ -1068,6 +1098,12 @@ async function processVCFLASHImport(codeOverride) {
 function exportPDF() {
     closeModal('exportModal');
     if (!map) { setTimeout(function() { window.print(); }, 400); return; }
+
+    // Hide history panel — it interferes with leafletImage/html2canvas
+    var histPanel = document.getElementById('historyPanel');
+    var histWasOpen = histPanel && getComputedStyle(histPanel).display !== 'none';
+    if (histWasOpen) histPanel.style.display = 'none';
+
     var savedCenter = map.getCenter(); var savedZoom = map.getZoom();
     var osmForPdf = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19, minZoom: 0, keepBuffer: 4, updateWhenIdle: false });
     var layersToRestore = [];
@@ -1077,10 +1113,23 @@ function exportPDF() {
     var tempPotMarker = L.circleMarker([surveyLocation.lat, surveyLocation.lng], { radius: 10, color: '#d4a853', fillColor: '#d4a853', fillOpacity: 1, weight: 3 }).addTo(map);
     var svgLayersHidden = [];
     map.eachLayer(function(layer) { if (layer instanceof L.Polyline || layer instanceof L.Polygon || layer instanceof L.CircleMarker) { if (layer._path) { svgLayersHidden.push({ el: layer._path, prev: layer._path.style.display }); layer._path.style.display = 'none'; } } });
+
     var allPoints = [L.latLng(surveyLocation.lat, surveyLocation.lng)];
     for (var i = 0; i < hornets.length; i++) { var h = hornets[i]; if (!h.flights.length) continue; var n = getNestCoords(h); if (n) { allPoints.push(L.latLng(n.lat, n.lng)); var ovalPad = 150 / 111320; allPoints.push(L.latLng(n.lat + ovalPad, n.lng + ovalPad)); allPoints.push(L.latLng(n.lat - ovalPad, n.lng - ovalPad)); allPoints.push(L.latLng(n.lat + ovalPad, n.lng - ovalPad)); allPoints.push(L.latLng(n.lat - ovalPad, n.lng + ovalPad)); } }
     if (allPoints.length > 1) { map.fitBounds(L.latLngBounds(allPoints), { padding: [60, 60], maxZoom: 16, animate: false }); }
-    function restoreMapElements() { svgLayersHidden.forEach(function(s) { if (s.el) s.el.style.display = s.prev; }); svgLayersHidden = []; if (osmForPdf) map.removeLayer(osmForPdf); layersToRestore.forEach(function(layer) { layer.addTo(map); }); if (tempPotMarker) map.removeLayer(tempPotMarker); updatePotMarker(); map.setView(savedCenter, savedZoom, { animate: false }); setTimeout(function() { map.fireEvent('moveend'); }, 100); }
+
+    function restoreMapElements() {
+        svgLayersHidden.forEach(function(s) { if (s.el) s.el.style.display = s.prev; });
+        svgLayersHidden = [];
+        if (osmForPdf) map.removeLayer(osmForPdf);
+        layersToRestore.forEach(function(layer) { layer.addTo(map); });
+        if (tempPotMarker) map.removeLayer(tempPotMarker);
+        updatePotMarker();
+        map.setView(savedCenter, savedZoom, { animate: false });
+        if (histWasOpen) histPanel.style.display = 'block';
+        setTimeout(function() { map.fireEvent('moveend'); }, 100);
+    }
+
     function buildPdfFromCanvas(canvas) {
         var imgData = canvas.toDataURL('image/jpeg', 0.92);
         var jsPDFConstructor = window.jspdf ? window.jspdf.jsPDF : window.jsPDF;
@@ -1095,12 +1144,14 @@ function exportPDF() {
         showExportReadyModal(pdfBlob, filename, 'application/pdf');
         setTimeout(restoreMapElements, 500);
     }
+
     setTimeout(function() {
         map.eachLayer(function(layer) { if (layer instanceof L.TileLayer) layer.redraw(); });
         setTimeout(function() {
             var elementsToHide = [];
             var selectors = ['.bottom-bar', '#updateBanner', '.header'];
             selectors.forEach(function(sel) { var el = document.querySelector(sel); if (el) { el.style.display = 'none'; elementsToHide.push(el); } });
+
             captureMapCanvas(function(mapCanvas) {
                 var mapEl = document.getElementById('map');
                 var overlay = null; var savedMapStyle = null;
