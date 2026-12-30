@@ -14,7 +14,7 @@ Bienvenue sur le dépôt officiel de **Vespacaution**, une association suisse à
 
 Le site principal sert de portail vers les différentes applications et ressources.
 
-- **Site Web** : [https://vespacaution.ch](https://vespacaution.ch)
+- **Site Web** : [https://vespacaution.github.io](https://vespacaution.github.io)
 - **Langues** : Français, Anglais, Allemand, Italien, Romanche (Rumantsch Grischun)
 - **Fonctionnalités** : Design responsive, PWA (installable), mode sombre/clair (selon le système), système de traduction complet.
 
@@ -39,8 +39,10 @@ Le site donne accès à trois applications web autonomes (PWA) :
 
 ```text
 /
-├── index.html              # Page de redirection vers /site/
-│
+├── index.html          # Page de redirection vers /site/
+├── sw.js
+├──404.html
+├──manifest.json
 ├── site/                   # Site principal (portail)
 │   ├── index.html          # Page d'accueil du portail
 │   ├── manifest.json       # Configuration PWA
@@ -68,3 +70,4 @@ Le site donne accès à trois applications web autonomes (PWA) :
 │
 ├── README.md               # Ce fichier
 └── LICENSE                 # Licence Propriétaire Vespacaution
+tous les autres readme dans les apps et sites
