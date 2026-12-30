@@ -356,27 +356,29 @@ function createOval(center,dirDeg){var pts=[];var hw=100,hh=50;var dirRad=(dirDe
 
 function createFan(center, dirDeg, distance) {
   var pts = [];
-  var outerR = 200;
-  var innerR = 120;
+  // Band centered on the nest point: radius goes from just inside to just outside `distance`
+  var bandHalf = Math.max(distance * 0.35, 25); // half-width of the band
+  var innerR = Math.max(distance - bandHalf, 10);
+  var outerR = distance + bandHalf;
   var dirRad = (dirDeg * Math.PI) / 180;
   var halfAngle = 25 * Math.PI / 180;
   var steps = 32;
+  var cosLat = Math.cos(center.lat * Math.PI / 180);
 
-  // Fan is centered on `center` (the estimated nest point) — no shift.
   // Outer arc
   for (var i = 0; i <= steps; i++) {
     var a = dirRad - halfAngle + (2 * halfAngle) * (i / steps);
     pts.push(L.latLng(
       center.lat + (outerR / 111320) * Math.cos(a),
-      center.lng + (outerR / (111320 * Math.cos(center.lat * Math.PI / 180))) * Math.sin(a)
+      center.lng + (outerR / (111320 * cosLat)) * Math.sin(a)
     ));
   }
-  // Inner arc (returns to the center to close the band)
+  // Inner arc
   for (var j = steps; j >= 0; j--) {
     var a2 = dirRad - halfAngle + (2 * halfAngle) * (j / steps);
     pts.push(L.latLng(
       center.lat + (innerR / 111320) * Math.cos(a2),
-      center.lng + (innerR / (111320 * Math.cos(center.lat * Math.PI / 180))) * Math.sin(a2)
+      center.lng + (innerR / (111320 * cosLat)) * Math.sin(a2)
     ));
   }
   return pts;
@@ -765,7 +767,6 @@ function drawAnalysis(histData){
 
     mapLines.push(L.polyline([pot,nestPt],{color:c,weight:3,dashArray:'5,5'}).addTo(map));
 
-    // Shape centered on the estimated nest point (nestPt)
     var shape = nestShape === 'fan'
       ? createFan(nestPt, nd.direction, nd.distance)
       : createOval(nestPt, nd.direction);
@@ -813,7 +814,6 @@ function drawAnalysis(histData){
               );
               mapLines.push(L.polyline([hp,nh],{color:c2,weight:2,dashArray:'3,7',opacity:0.6}).addTo(map));
 
-              // IMPORTANT: use the same shape logic + centered on nh (estimated nest point)
               var histShape = nestShape === 'fan'
                 ? createFan(nh, hh.direction, dm)
                 : createOval(nh, hh.direction);
@@ -892,6 +892,8 @@ function captureMapCanvas(callback) {
         if (err || !tileCanvas) { callback(null); return; }
         var ctx = tileCanvas.getContext('2d');
         var isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+        // Pot -> nest dashed lines
         for (var i = 0; i < hornets.length; i++) {
             var h = hornets[i]; if (!h.flights.length) continue;
             var c = h.color || COLORS[i % COLORS.length];
@@ -899,34 +901,60 @@ function captureMapCanvas(callback) {
             var nd = getNestCoordsForHornet(h, surveyLocation); if (!nd) continue;
             var potPt = map.latLngToContainerPoint([surveyLocation.lat, surveyLocation.lng]);
             var nestPt = map.latLngToContainerPoint([nd.lat, nd.lng]);
-            ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.moveTo(potPt.x, potPt.y); ctx.lineTo(nestPt.x, nestPt.y); ctx.stroke(); ctx.setLineDash([]);
+            ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.setLineDash([6, 6]); ctx.beginPath();
+            ctx.moveTo(potPt.x, potPt.y); ctx.lineTo(nestPt.x, nestPt.y); ctx.stroke(); ctx.setLineDash([]);
         }
-        var potLatLng = L.latLng(surveyLocation.lat, surveyLocation.lng);
+
+        // Shapes — centered on the ESTIMATED NEST POINT
         for (var j = 0; j < hornets.length; j++) {
             var hj = hornets[j]; if (!hj.flights.length) continue;
             var cj = hj.color || COLORS[j % COLORS.length];
             if (isDark && (cj === '#1a1a1a' || cj === '#000000')) cj = '#ffffff';
             var ndj = getNestCoordsForHornet(hj, surveyLocation); if (!ndj) continue;
-            var ovalPts = nestShape === 'fan' ? createFan(potLatLng, ndj.direction, ndj.distance) : createOval(L.latLng(ndj.lat, ndj.lng), ndj.direction);
+            var nestPtj = L.latLng(ndj.lat, ndj.lng);
+
+            var shapePts = nestShape === 'fan'
+                ? createFan(nestPtj, ndj.direction, ndj.distance)
+                : createOval(nestPtj, ndj.direction);
+
             ctx.beginPath();
-            for (var k = 0; k < ovalPts.length; k++) { var p = map.latLngToContainerPoint(ovalPts[k]); if (k === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); }
-            ctx.closePath(); ctx.fillStyle = cj + '26'; ctx.fill(); ctx.strokeStyle = cj; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
+            for (var k = 0; k < shapePts.length; k++) {
+                var p = map.latLngToContainerPoint(shapePts[k]);
+                if (k === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+            }
+            ctx.closePath();
+            ctx.fillStyle = cj + '26';
+            ctx.fill();
+            ctx.strokeStyle = cj;
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([4, 4]);
+            ctx.stroke();
+            ctx.setLineDash([]);
         }
+
+        // Nest markers
         for (var m = 0; m < hornets.length; m++) {
             var hm = hornets[m]; if (!hm.flights.length) continue;
             var cm = hm.color || COLORS[m % COLORS.length];
             if (isDark && (cm === '#1a1a1a' || cm === '#000000')) cm = '#ffffff';
             var ndm = getNestCoordsForHornet(hm, surveyLocation); if (!ndm) continue;
             var nestPtm = map.latLngToContainerPoint([ndm.lat, ndm.lng]);
-            ctx.beginPath(); ctx.arc(nestPtm.x, nestPtm.y, 7, 0, Math.PI * 2); ctx.fillStyle = cm; ctx.globalAlpha = 0.7; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = cm; ctx.lineWidth = 2; ctx.stroke();
+            ctx.beginPath(); ctx.arc(nestPtm.x, nestPtm.y, 7, 0, Math.PI * 2);
+            ctx.fillStyle = cm; ctx.globalAlpha = 0.7; ctx.fill(); ctx.globalAlpha = 1;
+            ctx.strokeStyle = cm; ctx.lineWidth = 2; ctx.stroke();
         }
+
+        // Pot marker
         var potPt2 = map.latLngToContainerPoint([surveyLocation.lat, surveyLocation.lng]);
-        ctx.beginPath(); ctx.arc(potPt2.x, potPt2.y, 11, 0, Math.PI * 2); ctx.fillStyle = '#d4a853'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke();
-        ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🍯', potPt2.x, potPt2.y);
+        ctx.beginPath(); ctx.arc(potPt2.x, potPt2.y, 11, 0, Math.PI * 2);
+        ctx.fillStyle = '#d4a853'; ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('🍯', potPt2.x, potPt2.y);
+
         callback(tileCanvas);
     });
 }
-
 function exportJSON() { closeModal('exportModal'); var data = { version: '2.0', hornets: hornets, surveyLocation: surveyLocation, inspectorName: inspectorName, notes: notes, personalInfo: personalInfo }; var blob = new Blob([JSON.stringify(data)], { type: 'application/json' }); var filename = 'vespatimer_' + new Date().toISOString().slice(0, 10) + '.json'; showExportReadyModal(blob, filename, 'application/json'); }
 function exportHistory() { closeModal('exportModal'); var hist = getHist(); var blob = new Blob([JSON.stringify(hist, null, 2)], { type: 'application/json' }); var filename = 'vespatimer_history_' + new Date().toISOString().slice(0, 10) + '.json'; showExportReadyModal(blob, filename, 'application/json'); }
 function exportGPX() { closeModal('exportModal'); var g = '<?xml version="1.0"?><gpx version="1.1" creator="VespaTimer"><wpt lat="' + surveyLocation.lat + '" lon="' + surveyLocation.lng + '"><name>Pot</name></wpt>'; for (var i = 0; i < hornets.length; i++) { var h = hornets[i]; if (!h.flights.length) continue; var d = getDist(getAvg(h)); if (d <= 0) continue; var n = getNestCoords(h); if (n) g += '<wpt lat="' + n.lat.toFixed(6) + '" lon="' + n.lng.toFixed(6) + '"><name>' + h.name + '</name></wpt>'; } g += '</gpx>'; var blob = new Blob([g], { type: 'application/gpx+xml' }); var filename = 'vespatimer_' + new Date().toISOString().slice(0, 10) + '.gpx'; showExportReadyModal(blob, filename, 'application/gpx+xml'); }
