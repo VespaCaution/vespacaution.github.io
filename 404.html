@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Redirection...</title>
+  <meta name="robots" content="noindex">
+  <script>
+    (function () {
+      // ============================================================
+      // ALIAS TABLE
+      // Key   = what the user typed (lowercase, no trailing slash)
+      // Value = destination path in the repo (must exist)
+      // ============================================================
+      var ALIASES = {
+        // --- VespaTimer ---
+        '/vespatimer':        '/apps/vespatimer/',
+        '/vespatimer-beta':   '/beta/apps/vespatimer/',
+        '/vepsatimer':        '/apps/vespatimer/',
+        '/vepsatimer-beta':   '/beta/apps/vespatimer/',
+        '/vespatimr':         '/apps/vespatimer/',
+        '/vespacaution':      '/apps/vespatimer/',
+        '/vespacaution-beta': '/beta/apps/vespatimer/',
+        '/vt':                '/apps/vespatimer/',
+        '/vtb':               '/beta/apps/vespatimer/',
+
+        // --- AlvearCheck ---
+        '/alvearcheck':        '/apps/alvearcheck/',
+        '/alvearcheck-beta':   '/beta/apps/alvearcheck/',
+        '/alvear':             '/apps/alvearcheck/',
+        '/alvearchek':         '/apps/alvearcheck/',
+        '/alvearchek-beta':    '/beta/apps/alvearcheck/',
+        '/alvreachcheck':      '/apps/alvearcheck/',
+        '/alvear-check':       '/apps/alvearcheck/',
+        '/ac':                 '/apps/alvearcheck/',
+        '/acb':                '/beta/apps/alvearcheck/',
+
+        // --- Shortcuts / misc ---
+        '/apps':       '/apps/',
+        '/beta':       '/beta/',
+        '/beta/apps':  '/beta/apps/',
+        '/site':       '/',
+        '/home':       '/'
+      };
+
+      // Fallback for any unknown path
+      var FALLBACK = '/apps/bee-game/';
+
+      var BASE = window.location.origin;
+      var rawPath = window.location.pathname || '/';
+      var pathLower = rawPath.toLowerCase();
+      var pathNoSlash = pathLower.replace(/\/+$/, '') || '/';
+      var search = window.location.search || '';
+      var hash   = window.location.hash   || '';
+
+      var dest = null;
+
+      // 1) Exact match
+      if (ALIASES[pathNoSlash]) {
+        dest = ALIASES[pathNoSlash];
+      }
+
+      // 2) Prefix match: /vespatimer/foo → /apps/vespatimer/foo
+      if (!dest) {
+        for (var key in ALIASES) {
+          if (pathNoSlash.indexOf(key + '/') === 0) {
+            var rest = rawPath.substring(key.length + 1);
+            dest = ALIASES[key] + rest;
+            break;
+          }
+        }
+      }
+
+      // 3) Unknown path → bee-game fallback
+      if (!dest) {
+        dest = FALLBACK;
+      }
+
+      var finalUrl = BASE + dest + search + hash;
+
+      // Prevent redirect loop if we are already on the destination
+      if (window.location.href === finalUrl) {
+        document.body.innerHTML =
+          '<h1>404</h1><p>Page introuvable. <a href="' + BASE + '/">Retour à l\'accueil</a></p>';
+        return;
+      }
+
+      // Meta refresh for crawlers / no-JS
+      var meta = document.createElement('meta');
+      meta.httpEquiv = 'refresh';
+      meta.content = '0; url=' + finalUrl;
+      document.head.appendChild(meta);
+
+      // Immediate client-side redirect (no history entry)
+      window.location.replace(finalUrl);
+    })();
+  </script>
+</head>
+<body>
+  <p>Redirection...</p>
+</body>
+</html>
