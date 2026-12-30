@@ -944,16 +944,10 @@ function captureMapCanvas(callback) {
         clearTimeout(timeoutId);
         callback(canvas);
     };
-
-    // If leafletImage stalls, fail after 8s so exportPDF can restore the UI
     var timeoutId = setTimeout(function() {
-        if (!finished) {
-            console.warn('captureMapCanvas timed out');
-            done(null);
-        }
+        if (!finished) { console.warn('captureMapCanvas timed out'); done(null); }
     }, 8000);
 
-    // Force tiles fresh before capture
     try {
         map.invalidateSize();
         map.eachLayer(function(layer) {
@@ -967,7 +961,7 @@ function captureMapCanvas(callback) {
             var ctx = tileCanvas.getContext('2d');
             var isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
 
-            // Pot -> nest dashed lines
+            // Pot -> nest dashed lines (current hornets only)
             for (var i = 0; i < hornets.length; i++) {
                 var h = hornets[i]; if (!h.flights.length) continue;
                 var c = h.color || COLORS[i % COLORS.length];
@@ -979,7 +973,7 @@ function captureMapCanvas(callback) {
                 ctx.moveTo(potPt.x, potPt.y); ctx.lineTo(nestPt.x, nestPt.y); ctx.stroke(); ctx.setLineDash([]);
             }
 
-            // Shapes — centered on the ESTIMATED NEST POINT
+            // Shapes centered on the estimated nest point (current hornets only)
             for (var j = 0; j < hornets.length; j++) {
                 var hj = hornets[j]; if (!hj.flights.length) continue;
                 var cj = hj.color || COLORS[j % COLORS.length];
@@ -1006,7 +1000,7 @@ function captureMapCanvas(callback) {
                 ctx.setLineDash([]);
             }
 
-            // Nest markers
+            // Nest markers (current hornets only)
             for (var m = 0; m < hornets.length; m++) {
                 var hm = hornets[m]; if (!hm.flights.length) continue;
                 var cm = hm.color || COLORS[m % COLORS.length];
@@ -1018,7 +1012,7 @@ function captureMapCanvas(callback) {
                 ctx.strokeStyle = cm; ctx.lineWidth = 2; ctx.stroke();
             }
 
-            // Pot marker
+            // Current pot marker (gold circle + 🍯)
             var potPt2 = map.latLngToContainerPoint([surveyLocation.lat, surveyLocation.lng]);
             ctx.beginPath(); ctx.arc(potPt2.x, potPt2.y, 11, 0, Math.PI * 2);
             ctx.fillStyle = '#d4a853'; ctx.fill();
@@ -1032,7 +1026,7 @@ function captureMapCanvas(callback) {
             done(null);
         }
     });
-}
+                     }
 function exportJSON() { closeModal('exportModal'); var data = { version: '2.0', hornets: hornets, surveyLocation: surveyLocation, inspectorName: inspectorName, notes: notes, personalInfo: personalInfo }; var blob = new Blob([JSON.stringify(data)], { type: 'application/json' }); var filename = 'vespatimer_' + new Date().toISOString().slice(0, 10) + '.json'; showExportReadyModal(blob, filename, 'application/json'); }
 function exportHistory() { closeModal('exportModal'); var hist = getHist(); var blob = new Blob([JSON.stringify(hist, null, 2)], { type: 'application/json' }); var filename = 'vespatimer_history_' + new Date().toISOString().slice(0, 10) + '.json'; showExportReadyModal(blob, filename, 'application/json'); }
 function exportGPX() { closeModal('exportModal'); var g = '<?xml version="1.0"?><gpx version="1.1" creator="VespaTimer"><wpt lat="' + surveyLocation.lat + '" lon="' + surveyLocation.lng + '"><name>Pot</name></wpt>'; for (var i = 0; i < hornets.length; i++) { var h = hornets[i]; if (!h.flights.length) continue; var d = getDist(getAvg(h)); if (d <= 0) continue; var n = getNestCoords(h); if (n) g += '<wpt lat="' + n.lat.toFixed(6) + '" lon="' + n.lng.toFixed(6) + '"><name>' + h.name + '</name></wpt>'; } g += '</gpx>'; var blob = new Blob([g], { type: 'application/gpx+xml' }); var filename = 'vespatimer_' + new Date().toISOString().slice(0, 10) + '.gpx'; showExportReadyModal(blob, filename, 'application/gpx+xml'); }
