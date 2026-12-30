@@ -818,8 +818,9 @@ function drawAnalysis(histData){
                 e.location.lng+(dm/(111320*Math.cos(e.location.lat*Math.PI/180)))*Math.sin(dr)
               );
               mapLines.push(L.polyline([hp,nh],{color:c2,weight:2,dashArray:'3,7',opacity:0.6}).addTo(map));
-              mapLines.push(L.polygon(createOval(nh,hh.direction),{color:c2,fillOpacity:0.08,weight:1,dashArray:'3,5',opacity:0.5}).addTo(map));
-              var hm=L.circleMarker(nh,{radius:4,color:c2,fillOpacity:0.5,weight:1}).addTo(map);
+              var hShape = nestShape === 'fan' ? createFan(hp, hh.direction, dm) : createOval(nh, hh.direction);
+mapLines.push(L.polygon(hShape,{color:c2,fillOpacity:nestShape==='fan'?0.12:0.08,weight:1,dashArray:'3,5',opacity:0.5}).addTo(map));
+                var hm=L.circleMarker(nh,{radius:4,color:c2,fillOpacity:0.5,weight:1}).addTo(map);
               hm.bindPopup('<b>Hist: '+hh.name+'</b><br>📅 '+new Date(e.date).toLocaleDateString());
               mapLines.push(hm);
             }
