@@ -1,83 +1,87 @@
-# 🐝 Vespacaution - Save the Bee (Mini-Game)
+# 🐝 Vespacaution - Sauvez l'abeille (Mini-jeu)
 
-A lightweight, fully offline-capable HTML5 canvas game designed to replace the default browser "No Internet" screen (Chrome Dino / Edge offline) on the Vespacaution platform. 
-
----
-
-## 🎮 Gameplay & Mechanics
-
-- **Objective:** Collect as many flowers (🌻) as possible while dodging spike balls (🪨).
-- **Controls:** 
-  - **Mobile:** Swipe Left or Right to change lanes.
-  - **Desktop:** Press `←` / `A` or `→` / `D` to change lanes.
-- **Lives:** You start with 3 hearts (❤️❤️❤️). You lose a life if you hit a spike ball OR if you let a flower fall off the bottom of the screen.
-- **Healing:** Collect 10 flowers to regain 1 heart (max 3 hearts).
-- **Scoring:** Each flower gives **+10 points**. Hitting a spike ball deducts **-20 points** (score cannot go below 0).
-- **Speed Levels:** The game features 3 speed levels that increase as your score gets higher (Level 2 at 100 points, Level 3 at 250 points).
-- **Sharing:** When you get a Game Over, you can share your score using the native Web Share API (or copy it to clipboard on desktop).
+Un jeu léger, développé en HTML5 Canvas et entièrement jouable hors ligne, conçu pour remplacer l'écran « Pas d'Internet » par défaut des navigateurs (comme le jeu du dinosaure sur Chrome ou le jeu hors ligne sur Edge) au sein de la plateforme Vespacaution.
 
 ---
 
-## 🌍 Multi-Language Support
+## 🎮 Gameplay et mécaniques
 
-The game automatically detects the user's preferred language via the main site's `localStorage` key (`vespacaution_lang`). It supports 5 languages:
-- 🇬🇧 English (`en`)
-- 🇫🇷 French (`fr`)
-- 🇩🇪 German (`de`)
-- 🇮🇹 Italian (`it`)
-- 🇨🇭 Romansh (`rm`)
-
----
-
-## 📱 PWA & Offline Capabilities
-
-This game is built as a **Progressive Web App (PWA)**. It can be installed directly to the home screen on iOS and Android.
-
-### Files included:
-1. `index.html` - The game engine, UI, and styling.
-2. `manifest.json` - PWA manifest for installation.
-3. `sw.js` - Service Worker to cache the game and assets for offline play.
-
-### How the Offline Fallback Works:
-When a user is on the main Vespacaution website and loses internet connection:
-1. The browser attempts to fetch the requested page.
-2. The main site's Service Worker catches the network failure.
-3. Instead of showing the default Chrome Dino screen, it serves `/apps/bee-game/index.html`.
-4. A message displays: *"This section is currently in maintenance, deleted, or you are offline."*
-5. The user can play the game and click "← Back to Main Site" to try connecting again.
+- **Objectif :** Collecter autant de fleurs (🌻) que possible tout en évitant les boules à pointes (🪨).
+- **Commandes :**
+- **Mobile :** Balayez vers la gauche ou la droite pour changer de voie. 
+- **Ordinateur :** Utilisez les touches `←` / `A` ou `→` / `D` pour changer de voie.
+- **Vies :** Vous commencez avec 3 cœurs (❤️❤️❤️). Vous perdez une vie si vous heurtez une boule à pointes OU si vous laissez une fleur sortir par le bas de l'écran.
+- **Soins :** Collectez 10 fleurs pour récupérer 1 cœur (jusqu'à un maximum de 3 cœurs).
+- **Score :** Chaque fleur rapporte **+10 points**. Heurter une boule à pointes retire **20 points** (le score ne peut pas descendre en dessous de 0).
+- **Niveaux de vitesse :** Le jeu propose 3 niveaux de vitesse qui augmentent à mesure que votre score progresse (niveau 2 à 100 points, niveau 3 à 250 points).
+- **Partage :** En fin de partie (« Game Over »), vous pouvez partager votre score via l'API native « Web Share » (ou le copier dans le presse-papiers sur ordinateur).
 
 ---
 
-## 🎨 Dark Mode
+## 🌍 Support multilingue
 
-The game fully respects the user's system preferences (`prefers-color-scheme`).
-- **Light Mode:** Uses the standard Vespacaution gold and white theme.
-- **Dark Mode:** Uses a deep grey/black theme with gold accents to reduce eye strain and blend perfectly with the main site's dark mode.
-
----
-
-## 🛠️ Technical Details
-
-- **Engine:** Pure HTML5 Canvas and Vanilla JavaScript (no external libraries required).
-- **Styling:** CSS Variables for easy theme management.
-- **Assets:** Uses native Emojis (🐝, 🌻, 🪨, ❤️) for graphics, meaning **zero external image downloads** are required. The game loads instantly, even on 2G connections.
-- **Audio:** Currently muted by default to respect user privacy and avoid annoying sounds during offline usage.
+Le jeu détecte automatiquement la langue préférée de l'utilisateur via la clé `vespacaution_lang` stockée dans le `localStorage` du site principal. Il prend en charge 5 langues :
+- 🇬🇧 Anglais (`en`)
+- 🇫🇷 Français (`fr`)
+- 🇩🇪 Allemand (`de`)
+- 🇮🇹 Italien (`it`)
+- 🇨🇭 Romanche (`rm`)
 
 ---
 
-## 🚀 How to integrate (For Developers)
+## 📱 PWA et fonctionnalités hors ligne
 
-If you are setting up the Service Worker on the main site, make sure your fallback route points to this game:
+Ce jeu est conçu comme une **Progressive Web App (PWA)**. Il peut être installé directement sur l'écran d'accueil de vos appareils iOS ou Android. ### Fichiers inclus :
+1. `index.html` – Le moteur de jeu, l'interface utilisateur (UI) et le style.
+2. `manifest.json` – Manifeste PWA pour l'installation.
+3. `sw.js` – Service Worker permettant de mettre en cache le jeu et ses ressources pour une utilisation hors ligne.
+
+### Fonctionnement du mécanisme de secours hors ligne :
+Lorsqu'un utilisateur consulte le site principal Vespacaution et perd sa connexion Internet :
+1. Le navigateur tente de charger la page demandée.
+2. Le Service Worker du site principal détecte l'échec de la connexion réseau.
+3. Au lieu d'afficher l'écran par défaut (type « Chrome Dino »), il charge `/apps/bee-game/index.html`.
+4. Un message s'affiche : *« Cette section est en cours de maintenance, a été supprimée, ou vous êtes hors ligne. »*
+5. L'utilisateur peut jouer au jeu et cliquer sur « ← Retour au site principal » pour tenter de se reconnecter.
+
+---
+
+## 🎨 Mode sombre
+
+Le jeu respecte intégralement les préférences système de l'utilisateur (`prefers-color-scheme`).
+- **Mode clair :** Utilise le thème habituel de Vespacaution, composé de doré et de blanc.
+- **Mode sombre :** Utilise un thème gris foncé/noir avec des touches dorées, afin de réduire la fatigue visuelle et de s'intégrer parfaitement au mode sombre du site principal.
+
+---
+
+## 🛠️ Détails techniques
+
+- **Moteur :** HTML5 Canvas natif et JavaScript pur (aucune bibliothèque externe requise).
+- **Style :** Utilisation de variables CSS pour une gestion simplifiée des thèmes.
+- **Ressources :** Utilise des émojis natifs (🐝, 🌻, 🪨, ❤️) pour les éléments graphiques ; aucun téléchargement d'image externe n'est nécessaire. Le jeu se charge instantanément, même sur une connexion 2G.
+- **Audio :** Désactivé par défaut, par souci de confidentialité et pour éviter toute nuisance sonore lors d'une utilisation hors ligne.
+
+---
+
+## 🚀 Intégration (pour les développeurs)
+
+Si vous configurez un Service Worker sur le site principal, assurez-vous que votre route de secours (fallback) pointe vers ce jeu :
 
 ```javascript
 const OFFLINE_URL = '/apps/bee-game/index.html';
+``` self.addEventListener('fetch', (event) => {
 
-self.addEventListener('fetch', (event) => {
-    if (event.request.mode === 'navigate') {
-        event.respondWith(
-            fetch(event.request).catch(() => {
-                return caches.match(OFFLINE_URL);
-            })
-        );
-    }
+if (event.request.mode === 'navigate') {
+
+event.respondWith(
+
+fetch(event.request).catch(() => {
+
+return caches.match(OFFLINE_URL);
+
+})
+
+);
+
+}
 });
