@@ -245,6 +245,16 @@
     var sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: SB_STORAGE_KEY, experimental: { passkey: true } }
     });
+    if (window.PublicKeyCredential && window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
+  window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (available) {
+    biometricAvailable = !!available;
+    if (currentUser) renderAccountState();
+  }).catch(function () {
+    biometricAvailable = false;
+  });
+} else {
+  biometricAvailable = false;
+    }
     var supabase = sbClient;
 
     var currentLang = localStorage.getItem('vespacaution_lang') || 'fr';
