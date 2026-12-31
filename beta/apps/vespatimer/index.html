@@ -1131,7 +1131,6 @@ async function processVCFLASHImport(codeOverride) {
     } catch(e) { console.error(e); showAlert("❌ Erreur de connexion ou code invalide.", "❌"); }
 }
 
-
 function exportPDF() {
     closeModal('exportModal');
     if (!map) { setTimeout(function() { window.print(); }, 400); return; }
@@ -1145,7 +1144,7 @@ function exportPDF() {
     var savedZoom = map.getZoom();
 
     // Redraw ONLY current pot + current hornets (no historical pins/shapes)
-    drawCurrentOnlyAnalysis();
+    if (typeof drawCurrentOnlyAnalysis === 'function') drawCurrentOnlyAnalysis();
 
     var osmForPdf = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '© OpenStreetMap', maxZoom: 19, minZoom: 0, keepBuffer: 4, updateWhenIdle: false
@@ -1278,7 +1277,7 @@ function exportPDF() {
     setTimeout(function() {
         map.eachLayer(function(layer) { if (layer instanceof L.TileLayer) layer.redraw(); });
         setTimeout(function() {
-            // Hide chrome + live hornet cards, inject clean snapshot
+            // Hide chrome + live hornet cards
             var hideTargets = [];
             var selectors = ['.bottom-bar', '#updateBanner', '.header', '#hornetContainer'];
             selectors.forEach(function(sel) {
@@ -1286,7 +1285,7 @@ function exportPDF() {
                 if (el) { hideTargets.push({ el: el, prev: el.style.display }); el.style.display = 'none'; }
             });
 
-            // Also expand any collapsed hornet bodies (belt and braces)
+            // Expand collapsed bodies just in case
             var hornetBodies = document.querySelectorAll('.hornet-body');
             var savedBodies = [];
             hornetBodies.forEach(function(b) {
@@ -1297,8 +1296,13 @@ function exportPDF() {
                 b.style.transition = 'none';
             });
 
+            // Insert snapshot at TOP of body so it's always captured
             var snapshot = buildPrintSnapshot();
-            document.body.appendChild(snapshot);
+            snapshot.style.position = 'static';
+            snapshot.style.display = 'block';
+            document.body.insertBefore(snapshot, document.body.firstChild);
+
+            window.scrollTo(0, 0);
 
             function cleanupSnapshot() {
                 var snap = document.getElementById('pdfPrintSnapshot');
@@ -1338,7 +1342,9 @@ function exportPDF() {
                         windowWidth: document.documentElement.clientWidth,
                         windowHeight: document.documentElement.clientHeight,
                         width: document.documentElement.clientWidth,
-                        height: document.body.scrollHeight
+                        height: Math.max(document.body.scrollHeight, document.documentElement.scrollHeight),
+                        scrollX: 0,
+                        scrollY: 0
                     }).then(function(pageCanvas) {
                         if (overlay) overlay.remove();
                         if (savedMapStyle) {
