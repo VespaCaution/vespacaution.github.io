@@ -1265,25 +1265,70 @@ function exportPDF() {
                     mapEl.appendChild(overlay);
                 }
                 setTimeout(function() {
-                    html2canvas(document.body, {
-                        scale: 2, useCORS: true, allowTaint: false, backgroundColor: '#f5f2e6',
-                        logging: false, windowWidth: document.documentElement.clientWidth,
-                        windowHeight: document.documentElement.clientHeight,
-                        width: document.documentElement.clientWidth, height: document.body.scrollHeight
-                    }).then(function(pageCanvas) {
-                        if (overlay) overlay.remove();
-                        if (savedMapStyle) { mapEl.style.position = savedMapStyle.position; mapEl.style.width = savedMapStyle.width; mapEl.style.height = savedMapStyle.height; }
-                        elementsToHide.forEach(function(el) { el.style.display = ''; });
-                        buildPdfFromCanvas(pageCanvas);
-                    }).catch(function(err) {
-                        console.error('html2canvas failed:', err);
-                        if (overlay) overlay.remove();
-                        if (savedMapStyle) { mapEl.style.position = savedMapStyle.position; mapEl.style.width = savedMapStyle.width; mapEl.style.height = savedMapStyle.height; }
-                        elementsToHide.forEach(function(el) { el.style.display = ''; });
-                        restoreMapElements();
-                        showAlert('PDF failed', '❌');
-                    });
-                }, 250);
+    // Force all hornet bodies expanded + transitions off
+    var hornetBodies = document.querySelectorAll('.hornet-body');
+    var savedBodies = [];
+    hornetBodies.forEach(function(b) {
+        savedBodies.push({ el: b, cls: b.className, maxH: b.style.maxHeight, op: b.style.opacity });
+        b.classList.remove('collapsed');
+        b.style.maxHeight = 'none';
+        b.style.opacity = '1';
+        b.style.transition = 'none';
+    });
+    var hornetCards = document.querySelectorAll('.hornet-card');
+    var savedCards = [];
+    hornetCards.forEach(function(c) {
+        savedCards.push({ el: c, cls: c.className });
+        c.classList.remove('collapsed-card');
+    });
+
+    html2canvas(document.body, {
+        scale: 2,
+        useCORS: true,
+        allowTaint: false,
+        backgroundColor: '#f5f2e6',
+        logging: false,
+        windowWidth: document.documentElement.clientWidth,
+        windowHeight: document.documentElement.clientHeight,
+        width: document.documentElement.clientWidth,
+        height: document.body.scrollHeight
+    }).then(function(pageCanvas) {
+        if (overlay) overlay.remove();
+        if (savedMapStyle) {
+            mapEl.style.position = savedMapStyle.position;
+            mapEl.style.width = savedMapStyle.width;
+            mapEl.style.height = savedMapStyle.height;
+        }
+        // Restore hornet cards
+        savedBodies.forEach(function(s) {
+            s.el.className = s.cls;
+            s.el.style.maxHeight = s.maxH || '';
+            s.el.style.opacity = s.op || '';
+            s.el.style.transition = '';
+        });
+        savedCards.forEach(function(s) { s.el.className = s.cls; });
+        elementsToHide.forEach(function(el) { el.style.display = ''; });
+        buildPdfFromCanvas(pageCanvas);
+    }).catch(function(err) {
+        console.error('html2canvas failed:', err);
+        if (overlay) overlay.remove();
+        if (savedMapStyle) {
+            mapEl.style.position = savedMapStyle.position;
+            mapEl.style.width = savedMapStyle.width;
+            mapEl.style.height = savedMapStyle.height;
+        }
+        savedBodies.forEach(function(s) {
+            s.el.className = s.cls;
+            s.el.style.maxHeight = s.maxH || '';
+            s.el.style.opacity = s.op || '';
+            s.el.style.transition = '';
+        });
+        savedCards.forEach(function(s) { s.el.className = s.cls; });
+        elementsToHide.forEach(function(el) { el.style.display = ''; });
+        restoreMapElements();
+        showAlert('PDF failed', '❌');
+    });
+}, 250);
             });
         }, 1200);
     }, 400);
