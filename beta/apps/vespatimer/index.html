@@ -1130,12 +1130,14 @@ async function processVCFLASHImport(codeOverride) {
         showToast("✅ VCFLASH importé !");
     } catch(e) { console.error(e); showAlert("❌ Erreur de connexion ou code invalide.", "❌"); }
 }
-
 function exportPDF() {
     closeModal('exportModal');
-    if (!map) { setTimeout(function() { window.print(); }, 400); return; }
+    if (!map) {
+        setTimeout(function() { window.print(); }, 400);
+        return;
+    }
 
-    // Hide history panel — it interferes with leafletImage/html2canvas
+    // ⬇️ Hide history panel so it doesn't interfere with capture (fix for history-open hang)
     var histPanel = document.getElementById('historyPanel');
     var histWasOpen = histPanel && getComputedStyle(histPanel).display !== 'none';
     if (histWasOpen) histPanel.style.display = 'none';
@@ -1143,11 +1145,10 @@ function exportPDF() {
     var savedCenter = map.getCenter();
     var savedZoom = map.getZoom();
 
-    // Redraw ONLY current pot + current hornets (no historical pins/shapes)
-    if (typeof drawCurrentOnlyAnalysis === 'function') drawCurrentOnlyAnalysis();
-
+    // Force OSM for PDF
     var osmForPdf = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap', maxZoom: 19, minZoom: 0, keepBuffer: 4, updateWhenIdle: false
+        attribution: '© OpenStreetMap',
+        maxZoom: 19, minZoom: 0, keepBuffer: 4, updateWhenIdle: false
     });
     var layersToRestore = [];
     map.eachLayer(function(layer) {
@@ -1158,10 +1159,13 @@ function exportPDF() {
     });
     osmForPdf.addTo(map);
 
-    // Keep the 🍯 pot marker visible in the PDF
-    if (potMarker && !map.hasLayer(potMarker)) potMarker.addTo(map);
+    // Swap emoji pot for circleMarker
+    if (potMarker) map.removeLayer(potMarker);
+    var tempPotMarker = L.circleMarker([surveyLocation.lat, surveyLocation.lng], {
+        radius: 10, color: '#d4a853', fillColor: '#d4a853', fillOpacity: 1, weight: 3
+    }).addTo(map);
 
-    // Hide SVG analysis layers (map overlay replaces them in the page screenshot)
+    // Hide SVG vector layers (they'll be drawn by leaflet-image instead)
     var svgLayersHidden = [];
     map.eachLayer(function(layer) {
         if (layer instanceof L.Polyline || layer instanceof L.Polygon || layer instanceof L.CircleMarker) {
@@ -1172,7 +1176,7 @@ function exportPDF() {
         }
     });
 
-    // Fit map to current pot + nests
+    // Build bounds
     var allPoints = [L.latLng(surveyLocation.lat, surveyLocation.lng)];
     for (var i = 0; i < hornets.length; i++) {
         var h = hornets[i];
@@ -1187,8 +1191,11 @@ function exportPDF() {
             allPoints.push(L.latLng(n.lat - ovalPad, n.lng + ovalPad));
         }
     }
+
     if (allPoints.length > 1) {
-        map.fitBounds(L.latLngBounds(allPoints), { padding: [60, 60], maxZoom: 16, animate: false });
+        map.fitBounds(L.latLngBounds(allPoints), {
+            padding: [60, 60], maxZoom: 16, animate: false
+        });
     }
 
     function restoreMapElements() {
@@ -1196,11 +1203,13 @@ function exportPDF() {
         svgLayersHidden = [];
         if (osmForPdf) map.removeLayer(osmForPdf);
         layersToRestore.forEach(function(layer) { layer.addTo(map); });
+        if (tempPotMarker) map.removeLayer(tempPotMarker);
         updatePotMarker();
-        if (histWasOpen) drawAnalysis(getHist());
-        else drawAnalysis();
         map.setView(savedCenter, savedZoom, { animate: false });
-        if (histWasOpen) histPanel.style.display = 'block';
+        if (histWasOpen) {
+            histPanel.style.display = 'block';
+            drawAnalysis(getHist());
+        }
         setTimeout(function() { map.fireEvent('moveend'); }, 100);
     }
 
@@ -1210,11 +1219,13 @@ function exportPDF() {
         var pdf = new jsPDFConstructor('p', 'mm', 'a4');
         var pdfWidth = pdf.internal.pageSize.getWidth();
         var pdfHeight = pdf.internal.pageSize.getHeight();
+
         var imgWidth = canvas.width;
         var imgHeight = canvas.height;
         var ratio = imgWidth / imgHeight;
         var renderWidth = pdfWidth - 10;
         var renderHeight = renderWidth / ratio;
+
         if (renderHeight <= pdfHeight - 10) {
             pdf.addImage(imgData, 'JPEG', 5, 5, renderWidth, renderHeight);
         } else {
@@ -1233,126 +1244,75 @@ function exportPDF() {
                 pageNum++;
             }
         }
+
         var pdfBlob = pdf.output('blob');
         var filename = 'vespatimer_' + new Date().toISOString().slice(0, 10) + '.pdf';
         showExportReadyModal(pdfBlob, filename, 'application/pdf');
         setTimeout(restoreMapElements, 500);
     }
 
-    // Static snapshot so html2canvas never loses flight data
-    function buildPrintSnapshot() {
-        var wrap = document.createElement('div');
-        wrap.id = 'pdfPrintSnapshot';
-        wrap.style.cssText = 'position:static;background:#ffffff;color:#000000;padding:10px;font-family:Arial,sans-serif;font-size:12px;line-height:1.5;border-radius:12px;';
-        var html = '';
-        html += '<h2 style="margin:0 0 6px;font-size:16px;color:#000;">🐝 VespaTimer</h2>';
-        html += '<div><strong>Pot-à-Mèche:</strong> ' + (surveyLocation.name || (surveyLocation.lat.toFixed(5) + ', ' + surveyLocation.lng.toFixed(5))) + '</div>';
-        if (inspectorName) html += '<div><strong>Inspecteur:</strong> ' + inspectorName + '</div>';
-        if (notes) html += '<div><strong>Notes:</strong> ' + notes + '</div>';
-        html += '<hr style="border:0;border-top:1px dashed #bbb;margin:8px 0;">';
-        for (var i = 0; i < hornets.length; i++) {
-            var h = hornets[i];
-            var avg = getAvg(h);
-            var dist = getDist(avg);
-            html += '<div style="border:1px solid #ddd;border-radius:8px;padding:8px;margin:6px 0;">';
-            html += '<div><strong>' + (h.name || 'Frelon') + '</strong> — 🧭 ' + h.direction + '°</div>';
-            html += '<div>📊 vols: ';
-            if (h.flights.length) {
-                for (var f = 0; f < h.flights.length; f++) {
-                    html += '<span style="display:inline-block;background:#eeeeee;border-radius:10px;padding:2px 8px;margin:2px;">' + h.flights[f] + 's</span>';
-                }
-            } else {
-                html += '—';
-            }
-            html += '</div>';
-            html += '<div>📏 Moy: <strong>' + avg.toFixed(1) + 's</strong> · 🗺️ Dist: <strong>' + dist.toFixed(0) + 'm</strong></div>';
-            var n = getNestCoords(h);
-            if (n) html += '<div>📍 Nid: <strong>' + n.lat.toFixed(5) + ', ' + n.lng.toFixed(5) + '</strong></div>';
-            html += '</div>';
-        }
-        wrap.innerHTML = html;
-        return wrap;
-    }
-
     setTimeout(function() {
-        map.eachLayer(function(layer) { if (layer instanceof L.TileLayer) layer.redraw(); });
+        map.eachLayer(function(layer) {
+            if (layer instanceof L.TileLayer) layer.redraw();
+        });
+
         setTimeout(function() {
-            // Hide chrome + live hornet cards
-            var hideTargets = [];
-            var selectors = ['.bottom-bar', '#updateBanner', '.header', '#hornetContainer'];
+            var elementsToHide = [];
+            var selectors = ['.bottom-bar', '#updateBanner', '.header'];
             selectors.forEach(function(sel) {
                 var el = document.querySelector(sel);
-                if (el) { hideTargets.push({ el: el, prev: el.style.display }); el.style.display = 'none'; }
+                if (el) { el.style.display = 'none'; elementsToHide.push(el); }
             });
 
-            // Expand collapsed bodies just in case
-            var hornetBodies = document.querySelectorAll('.hornet-body');
-            var savedBodies = [];
-            hornetBodies.forEach(function(b) {
-                savedBodies.push({ el: b, cls: b.className, maxH: b.style.maxHeight, op: b.style.opacity });
-                b.classList.remove('collapsed');
-                b.style.maxHeight = 'none';
-                b.style.opacity = '1';
-                b.style.transition = 'none';
-            });
-
-            // Insert snapshot at TOP of body so it's always captured
-            var snapshot = buildPrintSnapshot();
-            snapshot.style.position = 'static';
-            snapshot.style.display = 'block';
-            document.body.insertBefore(snapshot, document.body.firstChild);
-
-            window.scrollTo(0, 0);
-
-            function cleanupSnapshot() {
-                var snap = document.getElementById('pdfPrintSnapshot');
-                if (snap) snap.remove();
-                hideTargets.forEach(function(t) { t.el.style.display = t.prev || ''; });
-                savedBodies.forEach(function(s) {
-                    s.el.className = s.cls;
-                    s.el.style.maxHeight = s.maxH || '';
-                    s.el.style.opacity = s.op || '';
-                    s.el.style.transition = '';
-                });
-            }
-
+            // Get the stitched map FIRST (in memory)
             captureMapCanvas(function(mapCanvas) {
                 var mapEl = document.getElementById('map');
                 var overlay = null;
                 var savedMapStyle = null;
+
                 if (mapCanvas) {
+                    // FREEZE the map container size so the overlay can't grow it
                     var rect = mapEl.getBoundingClientRect();
-                    savedMapStyle = { position: mapEl.style.position, width: mapEl.style.width, height: mapEl.style.height };
-                    if (getComputedStyle(mapEl).position === 'static') { mapEl.style.position = 'relative'; }
+                    savedMapStyle = {
+                        position: mapEl.style.position,
+                        width: mapEl.style.width,
+                        height: mapEl.style.height
+                    };
+                    if (getComputedStyle(mapEl).position === 'static') {
+                        mapEl.style.position = 'relative';
+                    }
                     mapEl.style.width = rect.width + 'px';
                     mapEl.style.height = rect.height + 'px';
+
+                    // Inject the stitched bitmap as an <img> at exact fixed size
                     overlay = document.createElement('img');
                     overlay.src = mapCanvas.toDataURL('image/png');
-                    overlay.style.cssText = 'position:absolute;top:0;left:0;width:' + rect.width + 'px;height:' + rect.height + 'px;z-index:1000;pointer-events:none;';
+                    overlay.style.cssText =
+                        'position:absolute;top:0;left:0;width:' + rect.width + 'px;height:' + rect.height + 'px;' +
+                        'z-index:1000;pointer-events:none;';
                     overlay.id = 'pdfMapOverlay';
                     mapEl.appendChild(overlay);
                 }
+
+                // Small delay so the img paints before capture
                 setTimeout(function() {
                     html2canvas(document.body, {
-                        scale: 2,
-                        useCORS: true,
-                        allowTaint: false,
-                        backgroundColor: '#f5f2e6',
-                        logging: false,
+                        scale: 2, useCORS: true, allowTaint: false,
+                        backgroundColor: '#f5f2e6', logging: false,
                         windowWidth: document.documentElement.clientWidth,
                         windowHeight: document.documentElement.clientHeight,
                         width: document.documentElement.clientWidth,
-                        height: Math.max(document.body.scrollHeight, document.documentElement.scrollHeight),
-                        scrollX: 0,
-                        scrollY: 0
+                        height: document.body.scrollHeight
                     }).then(function(pageCanvas) {
+                        // Cleanup overlay + frozen styles
                         if (overlay) overlay.remove();
                         if (savedMapStyle) {
                             mapEl.style.position = savedMapStyle.position;
                             mapEl.style.width = savedMapStyle.width;
                             mapEl.style.height = savedMapStyle.height;
                         }
-                        cleanupSnapshot();
+                        elementsToHide.forEach(function(el) { el.style.display = ''; });
+
                         buildPdfFromCanvas(pageCanvas);
                     }).catch(function(err) {
                         console.error('html2canvas failed:', err);
@@ -1362,7 +1322,7 @@ function exportPDF() {
                             mapEl.style.width = savedMapStyle.width;
                             mapEl.style.height = savedMapStyle.height;
                         }
-                        cleanupSnapshot();
+                        elementsToHide.forEach(function(el) { el.style.display = ''; });
                         restoreMapElements();
                         showAlert('PDF failed', '❌');
                     });
@@ -1370,8 +1330,7 @@ function exportPDF() {
             });
         }, 1200);
     }, 400);
-}
-
+            }
 function importData(e){var f=e.target.files[0];if(!f)return;var reader=new FileReader();reader.onload=function(ev){try{var d=JSON.parse(ev.target.result);var hasCurrentData=hornets.some(function(h){return h.flights.length>0})||surveyLocation.name||inspectorName||notes;if(hasCurrentData){saveHist();}if(d.hornets)hornets=d.hornets.map(function(h){var nh=createHornet(h.name||'Frelon');nh.direction=h.direction||0;nh.flights=h.flights||[];nh.color=h.color||null;return nh;});if(d.surveyLocation)surveyLocation=d.surveyLocation;inspectorName=d.inspectorName||'';notes=d.notes||'';if(d.personalInfo)personalInfo=d.personalInfo;resumedFromIndex=-1;localStorage.setItem('resumed_idx',resumedFromIndex);document.getElementById('firstName').value=personalInfo.firstName||'';document.getElementById('lastName').value=personalInfo.lastName||'';document.getElementById('phone').value=personalInfo.phone||'';updatePotMarker();renderAll();saveAll();showToast(t('import_success'));}catch(ex){showAlert(t('import_error'),'❌');}};reader.readAsText(f);e.target.value='';}
 function importHistory(e){var f=e.target.files[0];if(!f)return;var reader=new FileReader();reader.onload=function(ev){try{var d=JSON.parse(ev.target.result);if(Array.isArray(d)){var existingHist=getHist();var mergedHist=existingHist.slice();for(var i=0;i<d.length;i++){var isDuplicate=false;for(var j=0;j<mergedHist.length;j++){if(d[i].date===mergedHist[j].date&&d[i].location&&mergedHist[j].location&&d[i].location.lat===mergedHist[j].location.lat&&d[i].location.lng===mergedHist[j].location.lng){isDuplicate=true;break;}}if(!isDuplicate)mergedHist.push(d[i]);}mergedHist.sort(function(a,b){return new Date(a.date)-new Date(b.date);});var cutoff=Date.now()-HISTORY_DAYS*24*60*60*1000;mergedHist=mergedHist.filter(function(e){return new Date(e.date)>new Date(cutoff);});if(mergedHist.length>MAX_HISTORY)mergedHist=mergedHist.slice(-MAX_HISTORY);localStorage.setItem('vh',JSON.stringify(mergedHist));var addedCount=mergedHist.length-existingHist.length;showToast(t('history_imported')+' ('+addedCount+' '+t('new_entries')+')');showHistory();}}catch(ex){showAlert(t('import_error'),'❌');}};reader.readAsText(f);e.target.value='';}
 
