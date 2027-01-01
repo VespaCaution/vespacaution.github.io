@@ -133,6 +133,13 @@
   display: inline-block;
   margin: 6px 0;
 }
+        @media print {
+    #historyPanel, #updateBanner, .bottom-bar, .header { display: none !important; }
+    .hornet-body { max-height: none !important; opacity: 1 !important; transition: none !important; }
+    .hornet-body.collapsed { max-height: none !important; opacity: 1 !important; }
+    #map { height: 250px !important; break-inside: avoid; }
+    .card, .hornet-card { break-inside: avoid; page-break-inside: avoid; }
+        }
     </style>
 </head>
 <body>
@@ -1042,40 +1049,17 @@ async function processVCFLASHImport(codeOverride) {
 
 function exportPDF() {
     closeModal('exportModal');
-    if (!map) { setTimeout(function() { window.print(); }, 400); return; }
+    if (!map) { setTimeout(function() { window.print(); }, 300); return; }
 
-    var histPanel = document.getElementById('historyPanel');
-    var histWasOpen = histPanel && getComputedStyle(histPanel).display !== 'none';
-    if (histWasOpen) histPanel.style.display = 'none';
-
-    var histHidden = [];
-    for (var hl = 0; hl < histLayers.length; hl++) {
-        if (map.hasLayer(histLayers[hl])) {
-            map.removeLayer(histLayers[hl]);
-            histHidden.push(histLayers[hl]);
-        }
-    }
-
+    // Save view so we can restore after printing
     var savedCenter = map.getCenter();
     var savedZoom = map.getZoom();
 
-    var osmForPdf = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap', maxZoom: 19, minZoom: 0, keepBuffer: 4, updateWhenIdle: false
-    });
-    var layersToRestore = [];
-    map.eachLayer(function(layer) {
-        if (layer instanceof L.TileLayer && layer.options.attribution && layer.options.attribution.indexOf('swisstopo') !== -1) {
-            layersToRestore.push(layer);
-            map.removeLayer(layer);
-        }
-    });
-    osmForPdf.addTo(map);
-
-    if (potMarker && !map.hasLayer(potMarker)) potMarker.addTo(map);
-
+    // Fit to pot + all nests (this is the "de-zoom")
     var allPoints = [L.latLng(surveyLocation.lat, surveyLocation.lng)];
     for (var i = 0; i < hornets.length; i++) {
-        var h = hornets[i]; if (!h.flights.length) continue;
+        var h = hornets[i];
+        if (!h.flights.length) continue;
         var n = getNestCoords(h);
         if (n) {
             allPoints.push(L.latLng(n.lat, n.lng));
@@ -1090,126 +1074,28 @@ function exportPDF() {
         map.fitBounds(L.latLngBounds(allPoints), { padding: [60, 60], maxZoom: 16, animate: false });
     }
 
-    function restoreMapElements() {
-        if (osmForPdf) map.removeLayer(osmForPdf);
-        layersToRestore.forEach(function(layer) { layer.addTo(map); });
-        histHidden.forEach(function(layer) { if (layer && !map.hasLayer(layer)) layer.addTo(map); });
-        updatePotMarker();
-        map.setView(savedCenter, savedZoom, { animate: false });
-        if (histWasOpen) histPanel.style.display = 'block';
-        setTimeout(function() { map.fireEvent('moveend'); }, 100);
-    }
-
-    function buildPdfFromCanvas(canvas) {
-        var imgData = canvas.toDataURL('image/jpeg', 0.92);
-        var jsPDFConstructor = window.jspdf ? window.jspdf.jsPDF : window.jsPDF;
-        var pdf = new jsPDFConstructor('p', 'mm', 'a4');
-        var pdfWidth = pdf.internal.pageSize.getWidth();
-        var pdfHeight = pdf.internal.pageSize.getHeight();
-        var imgWidth = canvas.width;
-        var imgHeight = canvas.height;
-        var ratio = imgWidth / imgHeight;
-        var renderWidth = pdfWidth - 10;
-        var renderHeight = renderWidth / ratio;
-
-        if (renderHeight <= pdfHeight - 10) {
-            pdf.addImage(imgData, 'JPEG', 5, 5, renderWidth, renderHeight);
-        } else {
-            var pageHeightPx = imgWidth * (pdfHeight - 10) / renderWidth;
-            var yOffset = 0, pageNum = 0;
-            while (yOffset < imgHeight) {
-                var pageCanvas = document.createElement('canvas');
-                pageCanvas.width = imgWidth;
-                pageCanvas.height = Math.min(pageHeightPx, imgHeight - yOffset);
-                var ctx = pageCanvas.getContext('2d');
-                ctx.drawImage(canvas, 0, -yOffset);
-                var pageData = pageCanvas.toDataURL('image/jpeg', 0.92);
-                if (pageNum > 0) pdf.addPage();
-                pdf.addImage(pageData, 'JPEG', 5, 5, renderWidth, pageCanvas.height * renderWidth / imgWidth);
-                yOffset += pageHeightPx;
-                pageNum++;
-            }
-        }
-
-        var pdfBlob = pdf.output('blob');
-        var filename = 'vespatimer_' + new Date().toISOString().slice(0, 10) + '.pdf';
-        showExportReadyModal(pdfBlob, filename, 'application/pdf');
-        setTimeout(restoreMapElements, 500);
-    }
-
-    // Wait until Leaflet has loaded all tiles at the current view
-    function waitForMapReady(cb) {
-        var called = false;
-        var finish = function() {
-            if (called) return;
-            called = true;
-            setTimeout(cb, 350);
-        };
-        if (map._loaded && map._tileLayersToLoad === 0) { finish(); return; }
-        map.once('load', finish);
-        map.once('moveend', finish);
-        setTimeout(finish, 3000);
-    }
-
-    setTimeout(function() {
-        try { map.invalidateSize(); } catch(e) {}
-        waitForMapReady(function() {
-            var elementsToHide = [];
-            ['.bottom-bar', '#updateBanner', '.header'].forEach(function(sel) {
-                var el = document.querySelector(sel);
-                if (el) { el.style.display = 'none'; elementsToHide.push(el); }
-            });
-
-            var hornetBodies = document.querySelectorAll('.hornet-body');
-            var savedBodies = [];
-            hornetBodies.forEach(function(b) {
-                savedBodies.push({ el: b, cls: b.className, maxH: b.style.maxHeight, op: b.style.opacity });
-                b.classList.remove('collapsed');
-                b.style.maxHeight = 'none';
-                b.style.opacity = '1';
-                b.style.transition = 'none';
-            });
-            var hornetCards = document.querySelectorAll('.hornet-card');
-            var savedCards = [];
-            hornetCards.forEach(function(c) {
-                savedCards.push({ el: c, cls: c.className });
-                c.classList.remove('collapsed-card');
-            });
-
+    // Wait for tiles at the new zoom to load, then print
+    var printed = false;
+    function triggerPrint() {
+        if (printed) return;
+        printed = true;
+        map.off('load', onLoad);
+        map.off('moveend', onLoad);
+        setTimeout(function() {
+            window.print();
+            // Restore view after print dialog closes
             setTimeout(function() {
-                html2canvas(document.body, {
-                    scale: 2, useCORS: true, allowTaint: false,
-                    backgroundColor: '#f5f2e6', logging: false,
-                    windowWidth: document.documentElement.clientWidth,
-                    windowHeight: document.documentElement.clientHeight,
-                    width: document.documentElement.clientWidth,
-                    height: document.body.scrollHeight
-                }).then(function(pageCanvas) {
-                    savedBodies.forEach(function(s) {
-                        s.el.className = s.cls;
-                        s.el.style.maxHeight = s.maxH || '';
-                        s.el.style.opacity = s.op || '';
-                        s.el.style.transition = '';
-                    });
-                    savedCards.forEach(function(s) { s.el.className = s.cls; });
-                    elementsToHide.forEach(function(el) { el.style.display = ''; });
-                    buildPdfFromCanvas(pageCanvas);
-                }).catch(function(err) {
-                    console.error('html2canvas failed:', err);
-                    savedBodies.forEach(function(s) {
-                        s.el.className = s.cls;
-                        s.el.style.maxHeight = s.maxH || '';
-                        s.el.style.opacity = s.op || '';
-                        s.el.style.transition = '';
-                    });
-                    savedCards.forEach(function(s) { s.el.className = s.cls; });
-                    elementsToHide.forEach(function(el) { el.style.display = ''; });
-                    restoreMapElements();
-                    showAlert('PDF failed', '❌');
-                });
-            }, 400);
-        });
-    }, 500);
+                map.setView(savedCenter, savedZoom, { animate: false });
+                if (typeof drawAnalysis === 'function') drawAnalysis();
+            }, 1500);
+        }, 300);
+    }
+    function onLoad() { triggerPrint(); }
+
+    map.once('load', onLoad);
+    map.once('moveend', onLoad);
+    // Fallback if map is already loaded (no events fire)
+    setTimeout(triggerPrint, 2500);
 }
 function importData(e){var f=e.target.files[0];if(!f)return;var reader=new FileReader();reader.onload=function(ev){try{var d=JSON.parse(ev.target.result);var hasCurrentData=hornets.some(function(h){return h.flights.length>0})||surveyLocation.name||inspectorName||notes;if(hasCurrentData){saveHist();}if(d.hornets)hornets=d.hornets.map(function(h){var nh=createHornet(h.name||'Frelon');nh.direction=h.direction||0;nh.flights=h.flights||[];nh.color=h.color||null;return nh;});if(d.surveyLocation)surveyLocation=d.surveyLocation;inspectorName=d.inspectorName||'';notes=d.notes||'';if(d.personalInfo)personalInfo=d.personalInfo;resumedFromIndex=-1;localStorage.setItem('resumed_idx',resumedFromIndex);document.getElementById('firstName').value=personalInfo.firstName||'';document.getElementById('lastName').value=personalInfo.lastName||'';document.getElementById('phone').value=personalInfo.phone||'';updatePotMarker();renderAll();saveAll();showToast(t('import_success'));}catch(ex){showAlert(t('import_error'),'❌');}};reader.readAsText(f);e.target.value='';}
 function importHistory(e){var f=e.target.files[0];if(!f)return;var reader=new FileReader();reader.onload=function(ev){try{var d=JSON.parse(ev.target.result);if(Array.isArray(d)){var existingHist=getHist();var mergedHist=existingHist.slice();for(var i=0;i<d.length;i++){var isDuplicate=false;for(var j=0;j<mergedHist.length;j++){if(d[i].date===mergedHist[j].date&&d[i].location&&mergedHist[j].location&&d[i].location.lat===mergedHist[j].location.lat&&d[i].location.lng===mergedHist[j].location.lng){isDuplicate=true;break;}}if(!isDuplicate)mergedHist.push(d[i]);}mergedHist.sort(function(a,b){return new Date(a.date)-new Date(b.date);});var cutoff=Date.now()-HISTORY_DAYS*24*60*60*1000;mergedHist=mergedHist.filter(function(e){return new Date(e.date)>new Date(cutoff);});if(mergedHist.length>MAX_HISTORY)mergedHist=mergedHist.slice(-MAX_HISTORY);localStorage.setItem('vh',JSON.stringify(mergedHist));var addedCount=mergedHist.length-existingHist.length;showToast(t('history_imported')+' ('+addedCount+' '+t('new_entries')+')');showHistory();}}catch(ex){showAlert(t('import_error'),'❌');}};reader.readAsText(f);e.target.value='';}
