@@ -1173,15 +1173,7 @@ function exportPDF() {
     if (potMarker && !map.hasLayer(potMarker)) potMarker.addTo(map);
 
     // Hide SVG vector layers (they'll be drawn by leaflet-image instead)
-    var svgLayersHidden = [];
-    map.eachLayer(function(layer) {
-        if (layer instanceof L.Polyline || layer instanceof L.Polygon || layer instanceof L.CircleMarker) {
-            if (layer._path) {
-                svgLayersHidden.push({ el: layer._path, prev: layer._path.style.display });
-                layer._path.style.display = 'none';
-            }
-        }
-    });
+    var svgLayersHidden = []; // keep SVG layers visible so flights show even if captureMapCanvas fails
 
     // Build bounds
     var allPoints = [L.latLng(surveyLocation.lat, surveyLocation.lng)];
