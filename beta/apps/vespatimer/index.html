@@ -950,8 +950,6 @@ function captureMapCanvas(callback) {
         if (!finished) { console.warn('captureMapCanvas timed out'); done(null); }
     }, 8000);
 
-    try { map.invalidateSize(); } catch(e) {}
-
     leafletImage(map, function(err, tileCanvas) {
         if (err || !tileCanvas) { done(null); return; }
         done(tileCanvas);
@@ -960,13 +958,14 @@ function captureMapCanvas(callback) {
     function drawFlightsOnCanvas(canvas) {
     var ctx = canvas.getContext('2d');
     var isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    var size = map.getSize();
+    var mapEl = document.getElementById('map');
+    var rect = mapEl.getBoundingClientRect();
 
     function toPx(latlng) {
         var p = map.latLngToContainerPoint(latlng);
         return {
-            x: p.x * (canvas.width / size.x),
-            y: p.y * (canvas.height / size.y)
+            x: p.x * (canvas.width / rect.width),
+            y: p.y * (canvas.height / rect.height)
         };
     }
 
@@ -1012,7 +1011,7 @@ function captureMapCanvas(callback) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('🍯', potPx.x, potPx.y);
-    }
+                 }
 function exportJSON() { closeModal('exportModal'); var data = { version: '2.0', hornets: hornets, surveyLocation: surveyLocation, inspectorName: inspectorName, notes: notes, personalInfo: personalInfo }; var blob = new Blob([JSON.stringify(data)], { type: 'application/json' }); var filename = 'vespatimer_' + new Date().toISOString().slice(0, 10) + '.json'; showExportReadyModal(blob, filename, 'application/json'); }
 function exportHistory() { closeModal('exportModal'); var hist = getHist(); var blob = new Blob([JSON.stringify(hist, null, 2)], { type: 'application/json' }); var filename = 'vespatimer_history_' + new Date().toISOString().slice(0, 10) + '.json'; showExportReadyModal(blob, filename, 'application/json'); }
 function exportGPX() { closeModal('exportModal'); var g = '<?xml version="1.0"?><gpx version="1.1" creator="VespaTimer"><wpt lat="' + surveyLocation.lat + '" lon="' + surveyLocation.lng + '"><name>Pot</name></wpt>'; for (var i = 0; i < hornets.length; i++) { var h = hornets[i]; if (!h.flights.length) continue; var d = getDist(getAvg(h)); if (d <= 0) continue; var n = getNestCoords(h); if (n) g += '<wpt lat="' + n.lat.toFixed(6) + '" lon="' + n.lng.toFixed(6) + '"><name>' + h.name + '</name></wpt>'; } g += '</gpx>'; var blob = new Blob([g], { type: 'application/gpx+xml' }); var filename = 'vespatimer_' + new Date().toISOString().slice(0, 10) + '.gpx'; showExportReadyModal(blob, filename, 'application/gpx+xml'); }
@@ -1116,7 +1115,7 @@ async function processVCFLASHImport(codeOverride) {
         showToast("✅ VCFLASH importé !");
     } catch(e) { console.error(e); showAlert("❌ Erreur de connexion ou code invalide.", "❌"); }
 }
-    function exportPDF() {
+ function exportPDF() {
     closeModal('exportModal');
     if (!map) { setTimeout(function() { window.print(); }, 400); return; }
 
@@ -1136,7 +1135,7 @@ async function processVCFLASHImport(codeOverride) {
     var savedCenter = map.getCenter();
     var savedZoom = map.getZoom();
 
-    // Force OSM for PDF (so tiles exist outside swisstopo zoom levels)
+    // Force OSM for PDF
     var osmForPdf = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '© OpenStreetMap',
         maxZoom: 19, minZoom: 0, keepBuffer: 4, updateWhenIdle: false
@@ -1150,7 +1149,7 @@ async function processVCFLASHImport(codeOverride) {
     });
     osmForPdf.addTo(map);
 
-    // Keep the real 🍯 pot marker visible
+    // Keep real 🍯 pot marker visible
     if (potMarker && !map.hasLayer(potMarker)) potMarker.addTo(map);
 
     // Fit to current pot + nests
@@ -1250,7 +1249,9 @@ async function processVCFLASHImport(codeOverride) {
                 var mapEl = document.getElementById('map');
                 var rect = mapEl.getBoundingClientRect();
 
-                // Freeze container size BEFORE drawing so latLngToContainerPoint is stable
+                // Draw flights BEFORE freezing size, using the same rect
+                if (mapCanvas) drawFlightsOnCanvas(mapCanvas);
+
                 var savedMapStyle = {
                     position: mapEl.style.position,
                     width: mapEl.style.width,
@@ -1259,9 +1260,6 @@ async function processVCFLASHImport(codeOverride) {
                 if (getComputedStyle(mapEl).position === 'static') mapEl.style.position = 'relative';
                 mapEl.style.width = rect.width + 'px';
                 mapEl.style.height = rect.height + 'px';
-                try { map.invalidateSize(); } catch(e) {}
-
-                if (mapCanvas) drawFlightsOnCanvas(mapCanvas);
 
                 var overlay = null;
                 if (mapCanvas) {
@@ -1295,7 +1293,6 @@ async function processVCFLASHImport(codeOverride) {
                         mapEl.style.position = savedMapStyle.position;
                         mapEl.style.width = savedMapStyle.width;
                         mapEl.style.height = savedMapStyle.height;
-                        try { map.invalidateSize(); } catch(e) {}
                         elementsToHide.forEach(function(el) { el.style.display = ''; });
 
                         buildPdfFromCanvas(pageCanvas);
@@ -1313,7 +1310,6 @@ async function processVCFLASHImport(codeOverride) {
                         mapEl.style.position = savedMapStyle.position;
                         mapEl.style.width = savedMapStyle.width;
                         mapEl.style.height = savedMapStyle.height;
-                        try { map.invalidateSize(); } catch(e) {}
                         elementsToHide.forEach(function(el) { el.style.display = ''; });
                         restoreMapElements();
                         showAlert('PDF failed', '❌');
@@ -1322,8 +1318,7 @@ async function processVCFLASHImport(codeOverride) {
             });
         }, 1200);
     }, 400);
-    }
-
+}           
 function importData(e){var f=e.target.files[0];if(!f)return;var reader=new FileReader();reader.onload=function(ev){try{var d=JSON.parse(ev.target.result);var hasCurrentData=hornets.some(function(h){return h.flights.length>0})||surveyLocation.name||inspectorName||notes;if(hasCurrentData){saveHist();}if(d.hornets)hornets=d.hornets.map(function(h){var nh=createHornet(h.name||'Frelon');nh.direction=h.direction||0;nh.flights=h.flights||[];nh.color=h.color||null;return nh;});if(d.surveyLocation)surveyLocation=d.surveyLocation;inspectorName=d.inspectorName||'';notes=d.notes||'';if(d.personalInfo)personalInfo=d.personalInfo;resumedFromIndex=-1;localStorage.setItem('resumed_idx',resumedFromIndex);document.getElementById('firstName').value=personalInfo.firstName||'';document.getElementById('lastName').value=personalInfo.lastName||'';document.getElementById('phone').value=personalInfo.phone||'';updatePotMarker();renderAll();saveAll();showToast(t('import_success'));}catch(ex){showAlert(t('import_error'),'❌');}};reader.readAsText(f);e.target.value='';}
 function importHistory(e){var f=e.target.files[0];if(!f)return;var reader=new FileReader();reader.onload=function(ev){try{var d=JSON.parse(ev.target.result);if(Array.isArray(d)){var existingHist=getHist();var mergedHist=existingHist.slice();for(var i=0;i<d.length;i++){var isDuplicate=false;for(var j=0;j<mergedHist.length;j++){if(d[i].date===mergedHist[j].date&&d[i].location&&mergedHist[j].location&&d[i].location.lat===mergedHist[j].location.lat&&d[i].location.lng===mergedHist[j].location.lng){isDuplicate=true;break;}}if(!isDuplicate)mergedHist.push(d[i]);}mergedHist.sort(function(a,b){return new Date(a.date)-new Date(b.date);});var cutoff=Date.now()-HISTORY_DAYS*24*60*60*1000;mergedHist=mergedHist.filter(function(e){return new Date(e.date)>new Date(cutoff);});if(mergedHist.length>MAX_HISTORY)mergedHist=mergedHist.slice(-MAX_HISTORY);localStorage.setItem('vh',JSON.stringify(mergedHist));var addedCount=mergedHist.length-existingHist.length;showToast(t('history_imported')+' ('+addedCount+' '+t('new_entries')+')');showHistory();}}catch(ex){showAlert(t('import_error'),'❌');}};reader.readAsText(f);e.target.value='';}
 
