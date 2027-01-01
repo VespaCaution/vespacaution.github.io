@@ -1132,7 +1132,6 @@ function exportPDF() {
     closeModal('exportModal');
     if (!map) { setTimeout(function() { window.print(); }, 300); return; }
 
-    // Hide history panel for map capture only
     var histPanel = document.getElementById('historyPanel');
     var histWasOpen = histPanel && getComputedStyle(histPanel).display !== 'none';
     if (histWasOpen) histPanel.style.display = 'none';
@@ -1142,7 +1141,6 @@ function exportPDF() {
     var savedCenter = map.getCenter();
     var savedZoom = map.getZoom();
 
-    // OSM for capture
     var osmForPdf = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '© OpenStreetMap', maxZoom: 19, minZoom: 0, keepBuffer: 4, updateWhenIdle: false
     });
@@ -1154,7 +1152,6 @@ function exportPDF() {
     });
     osmForPdf.addTo(map);
 
-    // Fit to current pot + nests
     var allPoints = [L.latLng(surveyLocation.lat, surveyLocation.lng)];
     for (var i = 0; i < hornets.length; i++) {
         var h = hornets[i]; if (!h.flights.length) continue;
@@ -1185,124 +1182,126 @@ function exportPDF() {
         setTimeout(function() { map.fireEvent('moveend'); }, 100);
     }
 
+    function buildPdf(mapCanvas) {
+        var W = 800;
+        var pad = 24;
+        var hornetBlockH = 110;
+        var mapH = mapCanvas ? Math.round(W * mapCanvas.height / mapCanvas.width) : 0;
+        var H = pad + 50 + 30 + (hornets.length * hornetBlockH) + (mapH ? 40 + mapH : 0) + pad;
+
+        var c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, H);
+
+        var y = pad;
+        ctx.fillStyle = '#000000';
+        ctx.font = 'bold 22px Arial, sans-serif';
+        ctx.fillText('VespaTimer', pad, y + 22); y += 40;
+
+        ctx.font = '14px Arial, sans-serif';
+        ctx.fillStyle = '#333333';
+        ctx.fillText('Pot-à-Mèche: ' + (surveyLocation.name || (surveyLocation.lat.toFixed(5) + ', ' + surveyLocation.lng.toFixed(5))), pad, y + 14); y += 24;
+        if (inspectorName) { ctx.fillText('Inspecteur: ' + inspectorName, pad, y + 14); y += 24; }
+        if (notes) {
+            var words = notes.split(' ');
+            var line = 'Notes: ';
+            for (var w = 0; w < words.length; w++) {
+                var test = line + words[w] + ' ';
+                if (ctx.measureText(test).width > W - pad * 2) {
+                    ctx.fillText(line, pad, y + 14); y += 20; line = words[w] + ' ';
+                } else line = test;
+            }
+            ctx.fillText(line, pad, y + 14); y += 24;
+        }
+
+        ctx.strokeStyle = '#cccccc';
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(pad, y + 6); ctx.lineTo(W - pad, y + 6); ctx.stroke();
+        ctx.setLineDash([]);
+        y += 20;
+
+        for (var hi = 0; hi < hornets.length; hi++) {
+            var hh = hornets[hi];
+            var avg = getAvg(hh);
+            var dist = getDist(avg);
+            var nest = getNestCoords(hh);
+
+            ctx.fillStyle = '#f7f7f7';
+            ctx.fillRect(pad, y, W - pad * 2, hornetBlockH - 10);
+            ctx.strokeStyle = '#dddddd';
+            ctx.strokeRect(pad, y, W - pad * 2, hornetBlockH - 10);
+
+            ctx.fillStyle = '#000000';
+            ctx.font = 'bold 16px Arial, sans-serif';
+            ctx.fillText((hh.name || 'Frelon') + '  -  Direction: ' + hh.direction + '°', pad + 12, y + 24);
+
+            ctx.font = '13px Arial, sans-serif';
+            ctx.fillStyle = '#333333';
+            var flightStr = hh.flights.length ? hh.flights.map(function(f) { return f + 's'; }).join('   ') : '—';
+            ctx.fillText('Vols: ' + flightStr, pad + 12, y + 48);
+            ctx.fillText('Moy: ' + avg.toFixed(1) + 's   ·   Dist: ' + dist.toFixed(0) + 'm', pad + 12, y + 70);
+            if (nest) ctx.fillText('Nid: ' + nest.lat.toFixed(5) + ', ' + nest.lng.toFixed(5), pad + 12, y + 90);
+
+            y += hornetBlockH;
+        }
+
+        if (mapCanvas) {
+            y += 10;
+            ctx.drawImage(mapCanvas, 0, y, W, mapH);
+            y += mapH;
+        }
+
+        var jsPDFConstructor = window.jspdf ? window.jspdf.jsPDF : window.jsPDF;
+        var pdf = new jsPDFConstructor('p', 'mm', 'a4');
+        var pdfW = pdf.internal.pageSize.getWidth();
+        var pdfH = pdf.internal.pageSize.getHeight();
+        var imgW = c.width, imgH = c.height;
+        var ratio = imgW / imgH;
+        var renderW = pdfW - 10;
+        var renderH = renderW / ratio;
+
+        var imgData = c.toDataURL('image/jpeg', 0.92);
+        if (renderH <= pdfH - 10) {
+            pdf.addImage(imgData, 'JPEG', 5, 5, renderW, renderH);
+        } else {
+            var pageHpx = imgW * (pdfH - 10) / renderW;
+            var yOff = 0, pageNum = 0;
+            while (yOff < imgH) {
+                var pc = document.createElement('canvas');
+                pc.width = imgW; pc.height = Math.min(pageHpx, imgH - yOff);
+                pc.getContext('2d').drawImage(c, 0, -yOff);
+                if (pageNum > 0) pdf.addPage();
+                pdf.addImage(pc.toDataURL('image/jpeg', 0.92), 'JPEG', 5, 5, renderW, pc.height * renderW / imgW);
+                yOff += pageHpx; pageNum++;
+            }
+        }
+
+        var pdfBlob = pdf.output('blob');
+        showExportReadyModal(pdfBlob, 'vespatimer_' + new Date().toISOString().slice(0, 10) + '.pdf', 'application/pdf');
+        restore();
+    }
+
     setTimeout(function() {
         map.eachLayer(function(l) { if (l instanceof L.TileLayer) l.redraw(); });
         setTimeout(function() {
             captureMapCanvas(function(mapCanvas) {
-                // Build report canvas
-                var W = 800;
-                var lineH = 22;
-                var pad = 24;
-                var hornetBlockH = 110;
-                var H = pad + 60 + 30 + (hornets.length * hornetBlockH) + 40 + 380 + pad;
-                if (mapCanvas) {
-                    var mapH = Math.round(W * mapCanvas.height / mapCanvas.width);
-                    H = pad + 60 + 30 + (hornets.length * hornetBlockH) + 40 + mapH + pad;
+                if (!mapCanvas) {
+                    // Retry once after a short wait
+                    setTimeout(function() {
+                        captureMapCanvas(function(retryCanvas) {
+                            buildPdf(retryCanvas);
+                        });
+                    }, 800);
+                    return;
                 }
-                var c = document.createElement('canvas');
-                c.width = W; c.height = H;
-                var ctx = c.getContext('2d');
-
-                // Background
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(0, 0, W, H);
-
-                var y = pad;
-                // Title
-                ctx.fillStyle = '#000000';
-                ctx.font = 'bold 22px Arial, sans-serif';
-                ctx.fillText('🐝 VespaTimer', pad, y + 22); y += 40;
-
-                // Pot info
-                ctx.font = '14px Arial, sans-serif';
-                ctx.fillStyle = '#333333';
-                ctx.fillText('Pot-à-Mèche: ' + (surveyLocation.name || (surveyLocation.lat.toFixed(5) + ', ' + surveyLocation.lng.toFixed(5))), pad, y + 14); y += 24;
-                if (inspectorName) { ctx.fillText('Inspecteur: ' + inspectorName, pad, y + 14); y += 24; }
-                if (notes) {
-                    var words = notes.split(' ');
-                    var line = 'Notes: ';
-                    for (var w = 0; w < words.length; w++) {
-                        var test = line + words[w] + ' ';
-                        if (ctx.measureText(test).width > W - pad * 2) {
-                            ctx.fillText(line, pad, y + 14); y += 20; line = words[w] + ' ';
-                        } else line = test;
-                    }
-                    ctx.fillText(line, pad, y + 14); y += 24;
-                }
-
-                ctx.strokeStyle = '#cccccc';
-                ctx.setLineDash([4, 4]);
-                ctx.beginPath(); ctx.moveTo(pad, y + 6); ctx.lineTo(W - pad, y + 6); ctx.stroke();
-                ctx.setLineDash([]);
-                y += 20;
-
-                // Hornets
-                for (var hi = 0; hi < hornets.length; hi++) {
-                    var hh = hornets[hi];
-                    var avg = getAvg(hh);
-                    var dist = getDist(avg);
-                    var nest = getNestCoords(hh);
-
-                    ctx.fillStyle = '#f7f7f7';
-                    ctx.fillRect(pad, y, W - pad * 2, hornetBlockH - 10);
-                    ctx.strokeStyle = '#dddddd';
-                    ctx.strokeRect(pad, y, W - pad * 2, hornetBlockH - 10);
-
-                    ctx.fillStyle = '#000000';
-                    ctx.font = 'bold 16px Arial, sans-serif';
-                    ctx.fillText((hh.name || 'Frelon') + ' — 🧭 ' + hh.direction + '°', pad + 12, y + 24);
-
-                    ctx.font = '13px Arial, sans-serif';
-                    ctx.fillStyle = '#333333';
-                    var flightStr = hh.flights.length ? hh.flights.map(function(f) { return f + 's'; }).join('   ') : '—';
-                    ctx.fillText('📊 vols: ' + flightStr, pad + 12, y + 48);
-
-                    ctx.fillText('📏 Moy: ' + avg.toFixed(1) + 's   ·   🗺️ Dist: ' + dist.toFixed(0) + 'm', pad + 12, y + 70);
-                    if (nest) ctx.fillText('📍 Nid: ' + nest.lat.toFixed(5) + ', ' + nest.lng.toFixed(5), pad + 12, y + 90);
-
-                    y += hornetBlockH;
-                }
-
-                // Map
-                if (mapCanvas) {
-                    y += 10;
-                    var mapH = Math.round(W * mapCanvas.height / mapCanvas.width);
-                    ctx.drawImage(mapCanvas, 0, y, W, mapH);
-                    y += mapH;
-                }
-
-                // Build PDF
-                var jsPDFConstructor = window.jspdf ? window.jspdf.jsPDF : window.jsPDF;
-                var pdf = new jsPDFConstructor('p', 'mm', 'a4');
-                var pdfW = pdf.internal.pageSize.getWidth();
-                var pdfH = pdf.internal.pageSize.getHeight();
-                var imgW = c.width, imgH = c.height;
-                var ratio = imgW / imgH;
-                var renderW = pdfW - 10;
-                var renderH = renderW / ratio;
-
-                var imgData = c.toDataURL('image/jpeg', 0.92);
-                if (renderH <= pdfH - 10) {
-                    pdf.addImage(imgData, 'JPEG', 5, 5, renderW, renderH);
-                } else {
-                    var pageHpx = imgW * (pdfH - 10) / renderW;
-                    var yOff = 0, pageNum = 0;
-                    while (yOff < imgH) {
-                        var pc = document.createElement('canvas');
-                        pc.width = imgW; pc.height = Math.min(pageHpx, imgH - yOff);
-                        pc.getContext('2d').drawImage(c, 0, -yOff);
-                        if (pageNum > 0) pdf.addPage();
-                        pdf.addImage(pc.toDataURL('image/jpeg', 0.92), 'JPEG', 5, 5, renderW, pc.height * renderW / imgW);
-                        yOff += pageHpx; pageNum++;
-                    }
-                }
-                var pdfBlob = pdf.output('blob');
-                showExportReadyModal(pdfBlob, 'vespatimer_' + new Date().toISOString().slice(0, 10) + '.pdf', 'application/pdf');
-                restore();
+                buildPdf(mapCanvas);
             });
         }, 1200);
     }, 300);
-                        }
+}
+
 function importData(e){var f=e.target.files[0];if(!f)return;var reader=new FileReader();reader.onload=function(ev){try{var d=JSON.parse(ev.target.result);var hasCurrentData=hornets.some(function(h){return h.flights.length>0})||surveyLocation.name||inspectorName||notes;if(hasCurrentData){saveHist();}if(d.hornets)hornets=d.hornets.map(function(h){var nh=createHornet(h.name||'Frelon');nh.direction=h.direction||0;nh.flights=h.flights||[];nh.color=h.color||null;return nh;});if(d.surveyLocation)surveyLocation=d.surveyLocation;inspectorName=d.inspectorName||'';notes=d.notes||'';if(d.personalInfo)personalInfo=d.personalInfo;resumedFromIndex=-1;localStorage.setItem('resumed_idx',resumedFromIndex);document.getElementById('firstName').value=personalInfo.firstName||'';document.getElementById('lastName').value=personalInfo.lastName||'';document.getElementById('phone').value=personalInfo.phone||'';updatePotMarker();renderAll();saveAll();showToast(t('import_success'));}catch(ex){showAlert(t('import_error'),'❌');}};reader.readAsText(f);e.target.value='';}
 function importHistory(e){var f=e.target.files[0];if(!f)return;var reader=new FileReader();reader.onload=function(ev){try{var d=JSON.parse(ev.target.result);if(Array.isArray(d)){var existingHist=getHist();var mergedHist=existingHist.slice();for(var i=0;i<d.length;i++){var isDuplicate=false;for(var j=0;j<mergedHist.length;j++){if(d[i].date===mergedHist[j].date&&d[i].location&&mergedHist[j].location&&d[i].location.lat===mergedHist[j].location.lat&&d[i].location.lng===mergedHist[j].location.lng){isDuplicate=true;break;}}if(!isDuplicate)mergedHist.push(d[i]);}mergedHist.sort(function(a,b){return new Date(a.date)-new Date(b.date);});var cutoff=Date.now()-HISTORY_DAYS*24*60*60*1000;mergedHist=mergedHist.filter(function(e){return new Date(e.date)>new Date(cutoff);});if(mergedHist.length>MAX_HISTORY)mergedHist=mergedHist.slice(-MAX_HISTORY);localStorage.setItem('vh',JSON.stringify(mergedHist));var addedCount=mergedHist.length-existingHist.length;showToast(t('history_imported')+' ('+addedCount+' '+t('new_entries')+')');showHistory();}}catch(ex){showAlert(t('import_error'),'❌');}};reader.readAsText(f);e.target.value='';}
 
