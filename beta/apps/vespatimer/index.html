@@ -1046,7 +1046,7 @@ async function processVCFLASHImport(codeOverride) {
         showToast("✅ VCFLASH importé !");
     } catch(e) { console.error(e); showAlert("❌ Erreur de connexion ou code invalide.", "❌"); }
 }
-function captureMapCanvas(callback) {
+ function captureMapCanvas(callback) {
     if (!window.leafletImage) { callback(null); return; }
 
     var finished = false;
@@ -1064,23 +1064,21 @@ function captureMapCanvas(callback) {
         if (err || !tileCanvas) { done(null); return; }
         done(tileCanvas);
     });
-}
-  function drawFlightsOnCanvas(canvas) {
+ }
+   function drawFlightsOnCanvas(canvas) {
     var ctx = canvas.getContext('2d');
     var isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     var mapEl = document.getElementById('map');
     var rect = mapEl.getBoundingClientRect();
 
-    var zoom = map.getZoom();
-    var origin = map.getPixelOrigin();
     var scaleX = canvas.width / rect.width;
     var scaleY = canvas.height / rect.height;
 
     function toPx(latlng) {
-        var projected = L.CRS.EPSG3857.latLngToPoint(latlng, zoom);
+        var p = map.latLngToContainerPoint(latlng);
         return {
-            x: (projected.x - origin.x) * scaleX,
-            y: (projected.y - origin.y) * scaleY
+            x: (p.x - mapEl.scrollLeft) * scaleX,
+            y: (p.y - mapEl.scrollTop) * scaleY
         };
     }
 
@@ -1096,12 +1094,12 @@ function captureMapCanvas(callback) {
         var nest = L.latLng(nd.lat, nd.lng);
         var nestPx = toPx(nest);
 
-        // Dashed pot -> nest
+        // dashed pot -> nest
         ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.setLineDash([6, 6]);
         ctx.beginPath(); ctx.moveTo(potPx.x, potPx.y); ctx.lineTo(nestPx.x, nestPx.y); ctx.stroke();
         ctx.setLineDash([]);
 
-        // Shape
+        // shape
         var shapePts = nestShape === 'fan'
             ? createFan(nest, nd.direction, nd.distance)
             : createOval(nest, nd.direction);
@@ -1115,28 +1113,27 @@ function captureMapCanvas(callback) {
         ctx.fill();
         ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
 
-        // Nest dot
+        // nest dot
         ctx.beginPath(); ctx.arc(nestPx.x, nestPx.y, 7, 0, Math.PI * 2);
         ctx.fillStyle = c; ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1;
         ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.stroke();
     }
 
-    // Pot emoji
+    // pot emoji
     ctx.font = '28px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('🍯', potPx.x, potPx.y);
-  }
-   function exportPDF() {
+   }
+    
+function exportPDF() {
     closeModal('exportModal');
     if (!map) { setTimeout(function() { window.print(); }, 400); return; }
 
-    // Hide history list only
     var histPanel = document.getElementById('historyPanel');
     var histWasOpen = histPanel && getComputedStyle(histPanel).display !== 'none';
     if (histWasOpen) histPanel.style.display = 'none';
 
-    // Hide historical layers only
     var histHidden = [];
     for (var hl = 0; hl < histLayers.length; hl++) {
         if (map.hasLayer(histLayers[hl])) {
@@ -1148,7 +1145,6 @@ function captureMapCanvas(callback) {
     var savedCenter = map.getCenter();
     var savedZoom = map.getZoom();
 
-    // OSM tiles for the PDF
     var osmForPdf = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '© OpenStreetMap', maxZoom: 19, minZoom: 0, keepBuffer: 4, updateWhenIdle: false
     });
@@ -1163,7 +1159,6 @@ function captureMapCanvas(callback) {
 
     if (potMarker && !map.hasLayer(potMarker)) potMarker.addTo(map);
 
-    // Fit to pot + nests (de-zoom)
     var allPoints = [L.latLng(surveyLocation.lat, surveyLocation.lng)];
     for (var i = 0; i < hornets.length; i++) {
         var h = hornets[i];
@@ -1239,7 +1234,6 @@ function captureMapCanvas(callback) {
                 if (el) { el.style.display = 'none'; elementsToHide.push(el); }
             });
 
-            // Expand hornet cards so flight chips render
             var hornetBodies = document.querySelectorAll('.hornet-body');
             var savedBodies = [];
             hornetBodies.forEach(function(b) {
@@ -1260,7 +1254,7 @@ function captureMapCanvas(callback) {
                 var mapEl = document.getElementById('map');
                 var rect = mapEl.getBoundingClientRect();
 
-                // Draw flights BEFORE freezing the container size
+                // Draw flights BEFORE freezing the container
                 if (mapCanvas) drawFlightsOnCanvas(mapCanvas);
 
                 var savedMapStyle = {
@@ -1329,7 +1323,7 @@ function captureMapCanvas(callback) {
             });
         }, 1200);
     }, 400);
-   } 
+}
 function importData(e){var f=e.target.files[0];if(!f)return;var reader=new FileReader();reader.onload=function(ev){try{var d=JSON.parse(ev.target.result);var hasCurrentData=hornets.some(function(h){return h.flights.length>0})||surveyLocation.name||inspectorName||notes;if(hasCurrentData){saveHist();}if(d.hornets)hornets=d.hornets.map(function(h){var nh=createHornet(h.name||'Frelon');nh.direction=h.direction||0;nh.flights=h.flights||[];nh.color=h.color||null;return nh;});if(d.surveyLocation)surveyLocation=d.surveyLocation;inspectorName=d.inspectorName||'';notes=d.notes||'';if(d.personalInfo)personalInfo=d.personalInfo;resumedFromIndex=-1;localStorage.setItem('resumed_idx',resumedFromIndex);document.getElementById('firstName').value=personalInfo.firstName||'';document.getElementById('lastName').value=personalInfo.lastName||'';document.getElementById('phone').value=personalInfo.phone||'';updatePotMarker();renderAll();saveAll();showToast(t('import_success'));}catch(ex){showAlert(t('import_error'),'❌');}};reader.readAsText(f);e.target.value='';}
 function importHistory(e){var f=e.target.files[0];if(!f)return;var reader=new FileReader();reader.onload=function(ev){try{var d=JSON.parse(ev.target.result);if(Array.isArray(d)){var existingHist=getHist();var mergedHist=existingHist.slice();for(var i=0;i<d.length;i++){var isDuplicate=false;for(var j=0;j<mergedHist.length;j++){if(d[i].date===mergedHist[j].date&&d[i].location&&mergedHist[j].location&&d[i].location.lat===mergedHist[j].location.lat&&d[i].location.lng===mergedHist[j].location.lng){isDuplicate=true;break;}}if(!isDuplicate)mergedHist.push(d[i]);}mergedHist.sort(function(a,b){return new Date(a.date)-new Date(b.date);});var cutoff=Date.now()-HISTORY_DAYS*24*60*60*1000;mergedHist=mergedHist.filter(function(e){return new Date(e.date)>new Date(cutoff);});if(mergedHist.length>MAX_HISTORY)mergedHist=mergedHist.slice(-MAX_HISTORY);localStorage.setItem('vh',JSON.stringify(mergedHist));var addedCount=mergedHist.length-existingHist.length;showToast(t('history_imported')+' ('+addedCount+' '+t('new_entries')+')');showHistory();}}catch(ex){showAlert(t('import_error'),'❌');}};reader.readAsText(f);e.target.value='';}
 
