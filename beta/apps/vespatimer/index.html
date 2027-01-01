@@ -1111,10 +1111,11 @@ async function processVCFLASHImport(codeOverride) {
         showToast("✅ VCFLASH importé !");
     } catch(e) { console.error(e); showAlert("❌ Erreur de connexion ou code invalide.", "❌"); }
 }
- function exportPDF() {
+function exportPDF() {
     closeModal('exportModal');
     if (!map) { setTimeout(function() { window.print(); }, 400); return; }
 
+    // Hide history panel (list only) — avoids html2canvas hang
     var histPanel = document.getElementById('historyPanel');
     var histWasOpen = histPanel && getComputedStyle(histPanel).display !== 'none';
     if (histWasOpen) histPanel.style.display = 'none';
@@ -1131,7 +1132,7 @@ async function processVCFLASHImport(codeOverride) {
     var savedCenter = map.getCenter();
     var savedZoom = map.getZoom();
 
-    // Force OSM for PDF
+    // Force OSM for PDF (avoid swisstopo zoom limits)
     var osmForPdf = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '© OpenStreetMap',
         maxZoom: 19, minZoom: 0, keepBuffer: 4, updateWhenIdle: false
@@ -1144,9 +1145,6 @@ async function processVCFLASHImport(codeOverride) {
         }
     });
     osmForPdf.addTo(map);
-
-    // Keep real 🍯 pot marker visible
-    if (potMarker && !map.hasLayer(potMarker)) potMarker.addTo(map);
 
     // Fit to current pot + nests
     var allPoints = [L.latLng(surveyLocation.lat, surveyLocation.lng)];
@@ -1214,10 +1212,27 @@ async function processVCFLASHImport(codeOverride) {
         setTimeout(restoreMapElements, 500);
     }
 
-    setTimeout(function() {
-        map.eachLayer(function(layer) { if (layer instanceof L.TileLayer) layer.redraw(); });
+    // Wait for tiles to finish loading at the new zoom before capture
+    function waitForTilesLoaded(cb) {
+        var done = false;
+        var fired = function() {
+            if (done) return;
+            done = true;
+            map.off('load', fired);
+            map.off('tileload', fired);
+            setTimeout(cb, 200);
+        };
+        map.once('load', fired);
+        map.once('tileload', fired);
+        // Fallback timeout if no tiles need loading
+        setTimeout(fired, 2500);
+        // Trigger tile loading
+        try { osmForPdf.redraw(); } catch(e) {}
+    }
 
-        setTimeout(function() {
+    setTimeout(function() {
+        map.invalidateSize();
+        waitForTilesLoaded(function() {
             var elementsToHide = [];
             ['.bottom-bar', '#updateBanner', '.header'].forEach(function(sel) {
                 var el = document.querySelector(sel);
@@ -1241,80 +1256,41 @@ async function processVCFLASHImport(codeOverride) {
                 c.classList.remove('collapsed-card');
             });
 
-            captureMapCanvas(function(mapCanvas) {
-                var mapEl = document.getElementById('map');
-                var rect = mapEl.getBoundingClientRect();
-
-                // Draw flights BEFORE freezing size, using the same rect
-                if (mapCanvas) drawFlightsOnCanvas(mapCanvas);
-
-                var savedMapStyle = {
-                    position: mapEl.style.position,
-                    width: mapEl.style.width,
-                    height: mapEl.style.height
-                };
-                if (getComputedStyle(mapEl).position === 'static') mapEl.style.position = 'relative';
-                mapEl.style.width = rect.width + 'px';
-                mapEl.style.height = rect.height + 'px';
-
-                var overlay = null;
-                if (mapCanvas) {
-                    overlay = document.createElement('img');
-                    overlay.src = mapCanvas.toDataURL('image/png');
-                    overlay.style.cssText =
-                        'position:absolute;top:0;left:0;width:' + rect.width + 'px;height:' + rect.height + 'px;' +
-                        'z-index:1000;pointer-events:none;';
-                    overlay.id = 'pdfMapOverlay';
-                    mapEl.appendChild(overlay);
-                }
-
-                setTimeout(function() {
-                    html2canvas(document.body, {
-                        scale: 2, useCORS: true, allowTaint: false,
-                        backgroundColor: '#f5f2e6', logging: false,
-                        windowWidth: document.documentElement.clientWidth,
-                        windowHeight: document.documentElement.clientHeight,
-                        width: document.documentElement.clientWidth,
-                        height: document.body.scrollHeight
-                    }).then(function(pageCanvas) {
-                        savedBodies.forEach(function(s) {
-                            s.el.className = s.cls;
-                            s.el.style.maxHeight = s.maxH || '';
-                            s.el.style.opacity = s.op || '';
-                            s.el.style.transition = '';
-                        });
-                        savedCards.forEach(function(s) { s.el.className = s.cls; });
-
-                        if (overlay) overlay.remove();
-                        mapEl.style.position = savedMapStyle.position;
-                        mapEl.style.width = savedMapStyle.width;
-                        mapEl.style.height = savedMapStyle.height;
-                        elementsToHide.forEach(function(el) { el.style.display = ''; });
-
-                        buildPdfFromCanvas(pageCanvas);
-                    }).catch(function(err) {
-                        console.error('html2canvas failed:', err);
-                        savedBodies.forEach(function(s) {
-                            s.el.className = s.cls;
-                            s.el.style.maxHeight = s.maxH || '';
-                            s.el.style.opacity = s.op || '';
-                            s.el.style.transition = '';
-                        });
-                        savedCards.forEach(function(s) { s.el.className = s.cls; });
-
-                        if (overlay) overlay.remove();
-                        mapEl.style.position = savedMapStyle.position;
-                        mapEl.style.width = savedMapStyle.width;
-                        mapEl.style.height = savedMapStyle.height;
-                        elementsToHide.forEach(function(el) { el.style.display = ''; });
-                        restoreMapElements();
-                        showAlert('PDF failed', '❌');
+            setTimeout(function() {
+                html2canvas(document.body, {
+                    scale: 2, useCORS: true, allowTaint: false,
+                    backgroundColor: '#f5f2e6', logging: false,
+                    windowWidth: document.documentElement.clientWidth,
+                    windowHeight: document.documentElement.clientHeight,
+                    width: document.documentElement.clientWidth,
+                    height: document.body.scrollHeight
+                }).then(function(pageCanvas) {
+                    savedBodies.forEach(function(s) {
+                        s.el.className = s.cls;
+                        s.el.style.maxHeight = s.maxH || '';
+                        s.el.style.opacity = s.op || '';
+                        s.el.style.transition = '';
                     });
-                }, 250);
-            });
-        }, 1200);
+                    savedCards.forEach(function(s) { s.el.className = s.cls; });
+                    elementsToHide.forEach(function(el) { el.style.display = ''; });
+                    buildPdfFromCanvas(pageCanvas);
+                }).catch(function(err) {
+                    console.error('html2canvas failed:', err);
+                    savedBodies.forEach(function(s) {
+                        s.el.className = s.cls;
+                        s.el.style.maxHeight = s.maxH || '';
+                        s.el.style.opacity = s.op || '';
+                        s.el.style.transition = '';
+                    });
+                    savedCards.forEach(function(s) { s.el.className = s.cls; });
+                    elementsToHide.forEach(function(el) { el.style.display = ''; });
+                    restoreMapElements();
+                    showAlert('PDF failed', '❌');
+                });
+            }, 300);
+        });
     }, 400);
-}           
+}
 function importData(e){var f=e.target.files[0];if(!f)return;var reader=new FileReader();reader.onload=function(ev){try{var d=JSON.parse(ev.target.result);var hasCurrentData=hornets.some(function(h){return h.flights.length>0})||surveyLocation.name||inspectorName||notes;if(hasCurrentData){saveHist();}if(d.hornets)hornets=d.hornets.map(function(h){var nh=createHornet(h.name||'Frelon');nh.direction=h.direction||0;nh.flights=h.flights||[];nh.color=h.color||null;return nh;});if(d.surveyLocation)surveyLocation=d.surveyLocation;inspectorName=d.inspectorName||'';notes=d.notes||'';if(d.personalInfo)personalInfo=d.personalInfo;resumedFromIndex=-1;localStorage.setItem('resumed_idx',resumedFromIndex);document.getElementById('firstName').value=personalInfo.firstName||'';document.getElementById('lastName').value=personalInfo.lastName||'';document.getElementById('phone').value=personalInfo.phone||'';updatePotMarker();renderAll();saveAll();showToast(t('import_success'));}catch(ex){showAlert(t('import_error'),'❌');}};reader.readAsText(f);e.target.value='';}
 function importHistory(e){var f=e.target.files[0];if(!f)return;var reader=new FileReader();reader.onload=function(ev){try{var d=JSON.parse(ev.target.result);if(Array.isArray(d)){var existingHist=getHist();var mergedHist=existingHist.slice();for(var i=0;i<d.length;i++){var isDuplicate=false;for(var j=0;j<mergedHist.length;j++){if(d[i].date===mergedHist[j].date&&d[i].location&&mergedHist[j].location&&d[i].location.lat===mergedHist[j].location.lat&&d[i].location.lng===mergedHist[j].location.lng){isDuplicate=true;break;}}if(!isDuplicate)mergedHist.push(d[i]);}mergedHist.sort(function(a,b){return new Date(a.date)-new Date(b.date);});var cutoff=Date.now()-HISTORY_DAYS*24*60*60*1000;mergedHist=mergedHist.filter(function(e){return new Date(e.date)>new Date(cutoff);});if(mergedHist.length>MAX_HISTORY)mergedHist=mergedHist.slice(-MAX_HISTORY);localStorage.setItem('vh',JSON.stringify(mergedHist));var addedCount=mergedHist.length-existingHist.length;showToast(t('history_imported')+' ('+addedCount+' '+t('new_entries')+')');showHistory();}}catch(ex){showAlert(t('import_error'),'❌');}};reader.readAsText(f);e.target.value='';}
 
