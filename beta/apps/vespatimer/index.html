@@ -1062,7 +1062,67 @@ async function processVCFLASHImport(codeOverride) {
 
     leafletImage(map, function(err, tileCanvas) {
         if (err || !tileCanvas) { done(null); return; }
-        done(tileCanvas);
+        try {
+            var ctx = tileCanvas.getContext('2d');
+            var isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            var mapEl = document.getElementById('map');
+            var rect = mapEl.getBoundingClientRect();
+            var scaleX = tileCanvas.width / rect.width;
+            var scaleY = tileCanvas.height / rect.height;
+
+            function toPx(latlng) {
+                var p = map.latLngToContainerPoint(latlng);
+                return { x: p.x * scaleX, y: p.y * scaleY };
+            }
+
+            var potPx = toPx(L.latLng(surveyLocation.lat, surveyLocation.lng));
+
+            for (var i = 0; i < hornets.length; i++) {
+                var h = hornets[i]; if (!h.flights.length) continue;
+                var c = h.color || COLORS[i % COLORS.length];
+                if (isDark && (c === '#1a1a1a' || c === '#000000')) c = '#ffffff';
+                var nd = getNestCoordsForHornet(h, surveyLocation); if (!nd) continue;
+                var nest = L.latLng(nd.lat, nd.lng);
+                var nestPx = toPx(nest);
+
+                // Dashed pot -> nest
+                ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.setLineDash([6, 6]);
+                ctx.beginPath(); ctx.moveTo(potPx.x, potPx.y); ctx.lineTo(nestPx.x, nestPx.y); ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Shape — respect nestShape (oval OR fan)
+                var shapePts = nestShape === 'fan'
+                    ? createFan(nest, nd.direction, nd.distance)
+                    : createOval(nest, nd.direction);
+
+                ctx.beginPath();
+                for (var k = 0; k < shapePts.length; k++) {
+                    var p = toPx(shapePts[k]);
+                    if (k === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+                }
+                ctx.closePath();
+                ctx.fillStyle = c + '26';
+                ctx.fill();
+                ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
+
+                // Nest dot
+                ctx.beginPath(); ctx.arc(nestPx.x, nestPx.y, 7, 0, Math.PI * 2);
+                ctx.fillStyle = c; ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1;
+                ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.stroke();
+            }
+
+            // Pot (gold circle + 🍯)
+            ctx.beginPath(); ctx.arc(potPx.x, potPx.y, 11, 0, Math.PI * 2);
+            ctx.fillStyle = '#d4a853'; ctx.fill();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke();
+            ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('🍯', potPx.x, potPx.y);
+
+            done(tileCanvas);
+        } catch(e) {
+            console.error('captureMapCanvas draw error', e);
+            done(null);
+        }
     });
  }
    function drawFlightsOnCanvas(canvas) {
@@ -1128,25 +1188,28 @@ async function processVCFLASHImport(codeOverride) {
     
 function exportPDF() {
     closeModal('exportModal');
-    if (!map) { setTimeout(function() { window.print(); }, 400); return; }
 
-    var histPanel = document.getElementById('historyPanel');
-    var histWasOpen = histPanel && getComputedStyle(histPanel).display !== 'none';
-    if (histWasOpen) histPanel.style.display = 'none';
+    // Reload the page first (once), then export
+    if (!sessionStorage.getItem('pendingPdfExport')) {
+        sessionStorage.setItem('pendingPdfExport', '1');
+        window.location.reload();
+        return;
+    }
+    sessionStorage.removeItem('pendingPdfExport');
 
-    var histHidden = [];
-    for (var hl = 0; hl < histLayers.length; hl++) {
-        if (map.hasLayer(histLayers[hl])) {
-            map.removeLayer(histLayers[hl]);
-            histHidden.push(histLayers[hl]);
-        }
+    // Wait for the map to be ready after reload
+    if (!map) {
+        setTimeout(exportPDF, 600);
+        return;
     }
 
     var savedCenter = map.getCenter();
     var savedZoom = map.getZoom();
 
+    // Force OSM for PDF
     var osmForPdf = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap', maxZoom: 19, minZoom: 0, keepBuffer: 4, updateWhenIdle: false
+        attribution: '© OpenStreetMap',
+        maxZoom: 19, minZoom: 0, keepBuffer: 4, updateWhenIdle: false
     });
     var layersToRestore = [];
     map.eachLayer(function(layer) {
@@ -1157,8 +1220,24 @@ function exportPDF() {
     });
     osmForPdf.addTo(map);
 
-    if (potMarker && !map.hasLayer(potMarker)) potMarker.addTo(map);
+    // Swap emoji pot for circleMarker
+    if (potMarker) map.removeLayer(potMarker);
+    var tempPotMarker = L.circleMarker([surveyLocation.lat, surveyLocation.lng], {
+        radius: 10, color: '#d4a853', fillColor: '#d4a853', fillOpacity: 1, weight: 3
+    }).addTo(map);
 
+    // Hide SVG vector layers (they'll be drawn by leaflet-image instead)
+    var svgLayersHidden = [];
+    map.eachLayer(function(layer) {
+        if (layer instanceof L.Polyline || layer instanceof L.Polygon || layer instanceof L.CircleMarker) {
+            if (layer._path) {
+                svgLayersHidden.push({ el: layer._path, prev: layer._path.style.display });
+                layer._path.style.display = 'none';
+            }
+        }
+    });
+
+    // Build bounds
     var allPoints = [L.latLng(surveyLocation.lat, surveyLocation.lng)];
     for (var i = 0; i < hornets.length; i++) {
         var h = hornets[i];
@@ -1173,17 +1252,21 @@ function exportPDF() {
             allPoints.push(L.latLng(n.lat - ovalPad, n.lng + ovalPad));
         }
     }
+
     if (allPoints.length > 1) {
-        map.fitBounds(L.latLngBounds(allPoints), { padding: [60, 60], maxZoom: 16, animate: false });
+        map.fitBounds(L.latLngBounds(allPoints), {
+            padding: [60, 60], maxZoom: 16, animate: false
+        });
     }
 
     function restoreMapElements() {
+        svgLayersHidden.forEach(function(s) { if (s.el) s.el.style.display = s.prev; });
+        svgLayersHidden = [];
         if (osmForPdf) map.removeLayer(osmForPdf);
         layersToRestore.forEach(function(layer) { layer.addTo(map); });
-        histHidden.forEach(function(layer) { if (layer && !map.hasLayer(layer)) layer.addTo(map); });
+        if (tempPotMarker) map.removeLayer(tempPotMarker);
         updatePotMarker();
         map.setView(savedCenter, savedZoom, { animate: false });
-        if (histWasOpen) histPanel.style.display = 'block';
         setTimeout(function() { map.fireEvent('moveend'); }, 100);
     }
 
@@ -1193,6 +1276,7 @@ function exportPDF() {
         var pdf = new jsPDFConstructor('p', 'mm', 'a4');
         var pdfWidth = pdf.internal.pageSize.getWidth();
         var pdfHeight = pdf.internal.pageSize.getHeight();
+
         var imgWidth = canvas.width;
         var imgHeight = canvas.height;
         var ratio = imgWidth / imgHeight;
@@ -1225,49 +1309,39 @@ function exportPDF() {
     }
 
     setTimeout(function() {
-        map.eachLayer(function(layer) { if (layer instanceof L.TileLayer) layer.redraw(); });
+        map.eachLayer(function(layer) {
+            if (layer instanceof L.TileLayer) layer.redraw();
+        });
 
         setTimeout(function() {
             var elementsToHide = [];
-            ['.bottom-bar', '#updateBanner', '.header'].forEach(function(sel) {
+            var selectors = ['.bottom-bar', '#updateBanner', '.header'];
+            selectors.forEach(function(sel) {
                 var el = document.querySelector(sel);
                 if (el) { el.style.display = 'none'; elementsToHide.push(el); }
             });
 
-            var hornetBodies = document.querySelectorAll('.hornet-body');
-            var savedBodies = [];
-            hornetBodies.forEach(function(b) {
-                savedBodies.push({ el: b, cls: b.className, maxH: b.style.maxHeight, op: b.style.opacity });
-                b.classList.remove('collapsed');
-                b.style.maxHeight = 'none';
-                b.style.opacity = '1';
-                b.style.transition = 'none';
-            });
-            var hornetCards = document.querySelectorAll('.hornet-card');
-            var savedCards = [];
-            hornetCards.forEach(function(c) {
-                savedCards.push({ el: c, cls: c.className });
-                c.classList.remove('collapsed-card');
-            });
-
+            // Get the stitched map FIRST (in memory)
             captureMapCanvas(function(mapCanvas) {
                 var mapEl = document.getElementById('map');
-                var rect = mapEl.getBoundingClientRect();
-
-                // Draw flights BEFORE freezing the container
-                if (mapCanvas) drawFlightsOnCanvas(mapCanvas);
-
-                var savedMapStyle = {
-                    position: mapEl.style.position,
-                    width: mapEl.style.width,
-                    height: mapEl.style.height
-                };
-                if (getComputedStyle(mapEl).position === 'static') mapEl.style.position = 'relative';
-                mapEl.style.width = rect.width + 'px';
-                mapEl.style.height = rect.height + 'px';
-
                 var overlay = null;
+                var savedMapStyle = null;
+
                 if (mapCanvas) {
+                    // FREEZE the map container size so the overlay can't grow it
+                    var rect = mapEl.getBoundingClientRect();
+                    savedMapStyle = {
+                        position: mapEl.style.position,
+                        width: mapEl.style.width,
+                        height: mapEl.style.height
+                    };
+                    if (getComputedStyle(mapEl).position === 'static') {
+                        mapEl.style.position = 'relative';
+                    }
+                    mapEl.style.width = rect.width + 'px';
+                    mapEl.style.height = rect.height + 'px';
+
+                    // Inject the stitched bitmap as an <img> at exact fixed size
                     overlay = document.createElement('img');
                     overlay.src = mapCanvas.toDataURL('image/png');
                     overlay.style.cssText =
@@ -1277,6 +1351,7 @@ function exportPDF() {
                     mapEl.appendChild(overlay);
                 }
 
+                // Small delay so the img paints before capture
                 setTimeout(function() {
                     html2canvas(document.body, {
                         scale: 2, useCORS: true, allowTaint: false,
@@ -1286,35 +1361,24 @@ function exportPDF() {
                         width: document.documentElement.clientWidth,
                         height: document.body.scrollHeight
                     }).then(function(pageCanvas) {
-                        savedBodies.forEach(function(s) {
-                            s.el.className = s.cls;
-                            s.el.style.maxHeight = s.maxH || '';
-                            s.el.style.opacity = s.op || '';
-                            s.el.style.transition = '';
-                        });
-                        savedCards.forEach(function(s) { s.el.className = s.cls; });
-
+                        // Cleanup overlay + frozen styles
                         if (overlay) overlay.remove();
-                        mapEl.style.position = savedMapStyle.position;
-                        mapEl.style.width = savedMapStyle.width;
-                        mapEl.style.height = savedMapStyle.height;
+                        if (savedMapStyle) {
+                            mapEl.style.position = savedMapStyle.position;
+                            mapEl.style.width = savedMapStyle.width;
+                            mapEl.style.height = savedMapStyle.height;
+                        }
                         elementsToHide.forEach(function(el) { el.style.display = ''; });
 
                         buildPdfFromCanvas(pageCanvas);
                     }).catch(function(err) {
                         console.error('html2canvas failed:', err);
-                        savedBodies.forEach(function(s) {
-                            s.el.className = s.cls;
-                            s.el.style.maxHeight = s.maxH || '';
-                            s.el.style.opacity = s.op || '';
-                            s.el.style.transition = '';
-                        });
-                        savedCards.forEach(function(s) { s.el.className = s.cls; });
-
                         if (overlay) overlay.remove();
-                        mapEl.style.position = savedMapStyle.position;
-                        mapEl.style.width = savedMapStyle.width;
-                        mapEl.style.height = savedMapStyle.height;
+                        if (savedMapStyle) {
+                            mapEl.style.position = savedMapStyle.position;
+                            mapEl.style.width = savedMapStyle.width;
+                            mapEl.style.height = savedMapStyle.height;
+                        }
                         elementsToHide.forEach(function(el) { el.style.display = ''; });
                         restoreMapElements();
                         showAlert('PDF failed', '❌');
@@ -1323,7 +1387,7 @@ function exportPDF() {
             });
         }, 1200);
     }, 400);
-}
+        }
 function importData(e){var f=e.target.files[0];if(!f)return;var reader=new FileReader();reader.onload=function(ev){try{var d=JSON.parse(ev.target.result);var hasCurrentData=hornets.some(function(h){return h.flights.length>0})||surveyLocation.name||inspectorName||notes;if(hasCurrentData){saveHist();}if(d.hornets)hornets=d.hornets.map(function(h){var nh=createHornet(h.name||'Frelon');nh.direction=h.direction||0;nh.flights=h.flights||[];nh.color=h.color||null;return nh;});if(d.surveyLocation)surveyLocation=d.surveyLocation;inspectorName=d.inspectorName||'';notes=d.notes||'';if(d.personalInfo)personalInfo=d.personalInfo;resumedFromIndex=-1;localStorage.setItem('resumed_idx',resumedFromIndex);document.getElementById('firstName').value=personalInfo.firstName||'';document.getElementById('lastName').value=personalInfo.lastName||'';document.getElementById('phone').value=personalInfo.phone||'';updatePotMarker();renderAll();saveAll();showToast(t('import_success'));}catch(ex){showAlert(t('import_error'),'❌');}};reader.readAsText(f);e.target.value='';}
 function importHistory(e){var f=e.target.files[0];if(!f)return;var reader=new FileReader();reader.onload=function(ev){try{var d=JSON.parse(ev.target.result);if(Array.isArray(d)){var existingHist=getHist();var mergedHist=existingHist.slice();for(var i=0;i<d.length;i++){var isDuplicate=false;for(var j=0;j<mergedHist.length;j++){if(d[i].date===mergedHist[j].date&&d[i].location&&mergedHist[j].location&&d[i].location.lat===mergedHist[j].location.lat&&d[i].location.lng===mergedHist[j].location.lng){isDuplicate=true;break;}}if(!isDuplicate)mergedHist.push(d[i]);}mergedHist.sort(function(a,b){return new Date(a.date)-new Date(b.date);});var cutoff=Date.now()-HISTORY_DAYS*24*60*60*1000;mergedHist=mergedHist.filter(function(e){return new Date(e.date)>new Date(cutoff);});if(mergedHist.length>MAX_HISTORY)mergedHist=mergedHist.slice(-MAX_HISTORY);localStorage.setItem('vh',JSON.stringify(mergedHist));var addedCount=mergedHist.length-existingHist.length;showToast(t('history_imported')+' ('+addedCount+' '+t('new_entries')+')');showHistory();}}catch(ex){showAlert(t('import_error'),'❌');}};reader.readAsText(f);e.target.value='';}
 
@@ -1884,11 +1948,23 @@ function boot(){
   applyTranslations();
   renderAll();
   if (hornets.some(function(h){ return h.timerRunning })) startTimerInterval();
-  setTimeout(function(){ initMap(); setTimeout(function(){ if (map) drawAnalysis(); }, 800); }, 500);
+  setTimeout(function(){
+    initMap();
+    setTimeout(function(){
+      if (map) drawAnalysis();
+      // Auto-resume PDF export after the page reload
+      if (sessionStorage.getItem('pendingPdfExport')) {
+        setTimeout(function(){ exportPDF(); }, 800);
+      }
+    }, 800);
+  }, 500);
   handleUrlParams();
   updateDateTime();
   checkIOSInstall();
-  if (localStorage.getItem('about_shown') !== 'true') { localStorage.setItem('about_shown', 'true'); setTimeout(function(){ openModal('aboutModal'); }, 1500); }
+  if (localStorage.getItem('about_shown') !== 'true') {
+    localStorage.setItem('about_shown', 'true');
+    setTimeout(function(){ openModal('aboutModal'); }, 1500);
+  }
 }
 if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',boot);}else{boot();}
 </script>
