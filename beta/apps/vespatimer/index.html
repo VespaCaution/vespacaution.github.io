@@ -1950,6 +1950,7 @@ function checkIOSInstall(){}
         ov.className = 'custom-alert-overlay';
         ov.id = 'videoCameraOverlay';
         ov.style.display = 'flex';
+        ov.style.zIndex = '100001';
         ov.innerHTML = html;
         document.body.appendChild(ov);
 
@@ -2005,20 +2006,21 @@ function checkIOSInstall(){}
         analyzeVideoBlob(videoState.blob, function(ok){ if (ok) closeVideoCamera(true); });
     };
 
-    window.closeVideoCamera = function(skipConfirm) {
-        if (!skipConfirm && videoState.blob) {
-            showConfirmAlert(t('video_unsaved_msg'), '⚠️', function(){ discardVideoAndClose(); });
-            var btnBox = document.getElementById('confirmAlertButtons');
-            if (btnBox) {
-                btnBox.innerHTML =
-                    '<button class="custom-alert-button" style="background:#888;" onclick="closeConfirmAlert(false)">' + t('cancel_btn') + '</button>' +
-                    '<button class="custom-alert-button" style="background:#5f7d6b;" onclick="saveVideoToGallery();discardVideoAndClose();">' + t('video_unsaved_save') + '</button>' +
-                    '<button class="custom-alert-button" style="background:#c47b6b;" onclick="discardVideoAndClose();">' + t('video_unsaved_discard') + '</button>';
-            }
-            return;
+  window.closeVideoCamera = function(skipConfirm) {
+    if (!skipConfirm && videoState.blob) {
+        showConfirmAlert(t('video_unsaved_msg'), '⚠️', null);
+        var btnBox = document.getElementById('confirmAlertButtons');
+        if (btnBox) {
+            btnBox.innerHTML =
+                '<button class="custom-alert-button" style="background:#888;" onclick="closeConfirmAlert(false)">' + t('cancel_btn') + '</button>' +
+                '<button class="custom-alert-button" style="background:#5f7d6b;" onclick="saveVideoToGallery();closeConfirmAlert(false);discardVideoAndClose();">' + t('video_unsaved_save') + '</button>' +
+                '<button class="custom-alert-button" style="background:#c47b6b;" onclick="closeConfirmAlert(false);discardVideoAndClose();">' + t('video_unsaved_discard') + '</button>';
         }
-        discardVideoAndClose();
-    };
+        document.getElementById('confirmAlertOverlay').style.display = 'flex';
+        return;
+    }
+    discardVideoAndClose();
+};
 
     window.discardVideoAndClose = function() {
         var hasTriangulation = hornets.some(function(h){ return h.flights.length > 0; });
