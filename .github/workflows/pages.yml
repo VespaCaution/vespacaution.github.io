@@ -1,0 +1,30 @@
+name: Deploy Pages with model
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download model from Release
+        run: |
+          mkdir -p models
+          curl -L -o models/hornet_yolov8n.onnx \
+            https://github.com/VespaCaution/vespacaution.github.io/releases/download/v1/hornet_yolov8n.onnx
+
+      - uses: actions/configure-pages@v4
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - uses: actions/deploy-pages@v4
