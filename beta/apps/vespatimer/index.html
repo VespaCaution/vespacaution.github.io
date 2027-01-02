@@ -1189,6 +1189,12 @@ async function processVCFLASHImport(codeOverride) {
 function exportPDF() {
     closeModal('exportModal');
 
+   if (!sessionStorage.getItem('pendingPdfExport')) {
+    sessionStorage.setItem('pendingPdfExport', '1');
+    window._skipUnloadPrompt = true;
+    window.location.reload();
+    return;
+   }
     // Reload the page first (once), then export
     if (!sessionStorage.getItem('pendingPdfExport')) {
         sessionStorage.setItem('pendingPdfExport', '1');
@@ -1501,8 +1507,18 @@ function showUpdateBanner(reg){
   window.applyUpdate=function(btn){btn.textContent=t('updating');btn.disabled=true;setTimeout(function(){ window.location.reload(); }, 300);};
 }
 
-window.addEventListener('beforeunload',function(e){var hasActiveTimers=hornets.some(function(h){return h.timerRunning});var hasUnsavedData=hornets.some(function(h){return h.flights.length>0})||surveyLocation.name||inspectorName||notes;if(hasActiveTimers||hasUnsavedData){e.preventDefault();e.returnValue='Des données non sauvegardées existent!';return'Des données non sauvegardées existent!';}});
+window.addEventListener('beforeunload',function(e){
+    if(window._skipUnloadPrompt)return;
+    var hasActiveTimers=hornets.some(function(h){return h.timerRunning});
+    var hasUnsavedData=hornets.some(function(h){return h.flights.length>0})||surveyLocation.name||inspectorName||notes;
+    if(hasActiveTimers||hasUnsavedData){
+        e.preventDefault();
+        e.returnValue='Des données non sauvegardées existent!';
+        return'Des données non sauvegardées existent!';
+    }
+});
 
+    
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('service-worker.js').then(function(reg){
     setInterval(function(){reg.update();},3600000);
