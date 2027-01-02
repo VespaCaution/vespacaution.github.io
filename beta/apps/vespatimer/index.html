@@ -318,8 +318,7 @@ var currentUser=null;
 var biometricAvailable=false;
 const SUPABASE_URL='https://udvxojuwjougueclhexa.supabase.co';
 const SUPABASE_KEY='sb_publishable_CRWN6EbaxOnWslk4U58lAA_2dgGkn_C';
-var VIDEO_MODEL_URL='https://github.com/VespaCaution/vespacaution.github.io/releases/download/v1/hornet_yolov8n.onnx';
-
+var VIDEO_MODEL_URL = 'https://api.github.com/repos/VespaCaution/vespacaution.github.io/releases/assets/989865692';
 var translations={
 fr:{
 video_import_btn:'Importer une vidéo',
@@ -1945,22 +1944,30 @@ function checkIOSInstall(){}
     var onnxSession = null;
     var INPUT_SIZE = 320;
 
-    async function loadOnnx() {
-        if (onnxSession) return onnxSession;
-        try {
-            if (!window.ort) throw new Error('ORT not loaded');
-            ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.0/dist/';
-            onnxSession = await ort.InferenceSession.create(VIDEO_MODEL_URL, {
-                executionProviders: ['webgpu', 'wasm']
-            });
-            console.log('ONNX loaded:', VIDEO_MODEL_URL);
-            return onnxSession;
-        } catch(e) {
-            console.warn('Model load failed, fallback to motion', e);
-            onnxSession = null;
-            return null;
-        }
+  async function loadOnnx() {
+    if (onnxSession) return onnxSession;
+    try {
+        if (!window.ort) throw new Error('ORT not loaded');
+        ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.0/dist/';
+        ort.env.wasm.numThreads = 1;
+
+        var res = await fetch(VIDEO_MODEL_URL, {
+            headers: { 'Accept': 'application/octet-stream' }
+        });
+        if (!res.ok) throw new Error('Model fetch failed: ' + res.status);
+        var buf = await res.arrayBuffer();
+
+        onnxSession = await ort.InferenceSession.create(buf, {
+            executionProviders: ['webgpu', 'wasm']
+        });
+        console.log('ONNX loaded via API');
+        return onnxSession;
+    } catch(e) {
+        console.warn('Model load failed, fallback to motion', e);
+        onnxSession = null;
+        return null;
     }
+}
 
     function preprocess(video) {
         var c = document.createElement('canvas');
