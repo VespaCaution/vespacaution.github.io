@@ -2038,55 +2038,55 @@ function checkIOSInstall(){}
         if (ov) ov.remove();
     };
 
-    function analyzeVideoBlob(blob, done) {
-        showToast(t('video_analyzing'));
-        var video = document.createElement('video');
-        video.muted = true; video.playsInline = true;
-        video.src = URL.createObjectURL(blob);
-        video.onloadedmetadata = function() {
-            var duration = video.duration;
-            if (!isFinite(duration) || duration <= 0) { done(false); return; }
-            var canvas = document.createElement('canvas');
-            var ctx = canvas.getContext('2d');
-            var W = 160, H = 120;
-            canvas.width = W; canvas.height = H;
-            var times = [];
-            var step = Math.max(0.2, duration / 80);
-            for (var t = 0; t < duration; t += step) times.push(t);
-            var prevData = null, motionEvents = [], idx = 0;
+function analyzeVideoBlob(blob, done) {
+    showToast(t('video_analyzing'));
+    var video = document.createElement('video');
+    video.muted = true; video.playsInline = true;
+    video.src = URL.createObjectURL(blob);
+    video.onloadedmetadata = function() {
+        var duration = video.duration;
+        if (!isFinite(duration) || duration <= 0) { done(false); return; }
+        var canvas = document.createElement('canvas');
+        var ctx = canvas.getContext('2d', { willReadFrequently: true });
+        var W = 160, H = 120;
+        canvas.width = W; canvas.height = H;
+        var times = [];
+        var step = Math.max(0.2, duration / 80);
+        for (var time = 0; time < duration; time += step) times.push(time);
+        var prevData = null, motionEvents = [], idx = 0;
 
-            function nextFrame() {
-                if (idx >= times.length) { finish(); return; }
-                video.currentTime = times[idx++];
-                video.onseeked = function() {
-                    ctx.drawImage(video, 0, 0, W, H);
-                    var data = ctx.getImageData(0, 0, W, H).data;
-                    if (prevData) {
-                        var diff = 0;
-                        for (var i = 0; i < data.length; i += 4) {
-                            var d = Math.abs(data[i]-prevData[i]) + Math.abs(data[i+1]-prevData[i+1]) + Math.abs(data[i+2]-prevData[i+2]);
-                            if (d > 60) diff++;
-                        }
-                        motionEvents.push({ t: video.currentTime, m: diff / (W * H) });
+        function nextFrame() {
+            if (idx >= times.length) { finish(); return; }
+            video.currentTime = times[idx++];
+            video.onseeked = function() {
+                ctx.drawImage(video, 0, 0, W, H);
+                var data = ctx.getImageData(0, 0, W, H).data;
+                if (prevData) {
+                    var diff = 0;
+                    for (var i = 0; i < data.length; i += 4) {
+                        var d = Math.abs(data[i]-prevData[i]) + Math.abs(data[i+1]-prevData[i+1]) + Math.abs(data[i+2]-prevData[i+2]);
+                        if (d > 60) diff++;
                     }
-                    prevData = data;
-                    nextFrame();
-                };
-            }
+                    motionEvents.push({ t: video.currentTime, m: diff / (W * H) });
+                }
+                prevData = data;
+                nextFrame();
+            };
+        }
 
-            function finish() {
-                URL.revokeObjectURL(video.src);
-                var flights = extractFlightsFromMotion(motionEvents, duration);
-                if (!flights.length) { showAlert(t('video_no_flights'), '⚠️'); done(false); return; }
-                applyDetectedFlights(flights);
-                showToast(t('video_analysis_done'));
-                done(true);
-            }
-            nextFrame();
-        };
-        video.onerror = function(){ done(false); };
-        video.load();
-    }
+        function finish() {
+            URL.revokeObjectURL(video.src);
+            var flights = extractFlightsFromMotion(motionEvents, duration);
+            if (!flights.length) { showAlert(t('video_no_flights'), '⚠️'); done(false); return; }
+            applyDetectedFlights(flights);
+            showToast(t('video_analysis_done'));
+            done(true);
+        }
+        nextFrame();
+    };
+    video.onerror = function(){ done(false); };
+    video.load();
+}
 
     function extractFlightsFromMotion(events, duration) {
         var thr = 0.02, flights = [], inBurst = false, burstStart = 0, burstEnd = 0;
